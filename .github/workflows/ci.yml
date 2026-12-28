@@ -1,0 +1,164 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  backend:
+    name: Backend (ruff + pytest + PostGIS)
+    runs-on: ubuntu-latest
+    services:
+      db:
+        image: imresamu/postgis:16-3.5
+        env:
+          POSTGRES_DB: santoahorro
+          POSTGRES_USER: santoahorro
+          POSTGRES_PASSWORD: santoahorro_ci_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U santoahorro -d santoahorro"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+      valkey:
+        image: valkey/valkey:8-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd="valkey-cli ping"
+          --health-interval=5s
+          --health-timeout=3s
+          --health-retries=10
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      DJANGO_SETTINGS_MODULE: config.settings.test
+      DATABASE_URL: postgis://santoahorro:santoahorro_ci_password@localhost:5432/santoahorro
+      DATABASE_DIRECT_URL: postgis://santoahorro:santoahorro_ci_password@localhost:5432/santoahorro
+      VALKEY_URL: redis://localhost:6379/0
+      CELERY_BROKER_URL: redis://localhost:6379/1
+      CELERY_RESULT_BACKEND: redis://localhost:6379/2
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install GeoDjango system libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends binutils gdal-bin libgeos-dev libproj-dev libpq-dev
+
+      - name: Setup Python 3.12 & uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install backend dependencies
+        run: |
+          uv venv
+          uv pip install --python .venv/bin/python -r pyproject.toml --extra dev
+
+      - name: Ruff lint & format check
+        run: |
+          .venv/bin/ruff check .
+          .venv/bin/ruff format --check .
+
+      - name: Run pytest against PostGIS & Valkey
+        run: .venv/bin/pytest
+
+      - name: Django system check (prod settings)
+        env:
+          DJANGO_SETTINGS_MODULE: config.settings.prod
+          DJANGO_SECRET_KEY: ci-only-strong-check-secret-0123456789abcdefghijklmnopqrstuvwxyz
+          DJANGO_ALLOWED_HOSTS: api.santoahorro.ar
+          CORS_ALLOWED_ORIGINS: https://app.santoahorro.ar
+          CSRF_TRUSTED_ORIGINS: https://app.santoahorro.ar
+        run: .venv/bin/python manage.py check --deploy
+
+  scrapers:
+    name: Scrapers (ruff + pytest)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: scrapers
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python 3.12 & uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install scraper dependencies
+        run: |
+          uv venv
+          uv pip install --python .venv/bin/python -e ".[dev]"
+
+      - name: Ruff lint & format check
+        run: |
+          .venv/bin/ruff check .
+          .venv/bin/ruff format --check .
+
+      - name: Run scraper tests
+        run: .venv/bin/pytest
+
+  web:
+    name: Web PWA (lint + typecheck + test + build)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Unit tests
+        run: npm run test
+
+      - name: Build production bundle
+        run: npm run build
+
+  infra:
+    name: Infra (Docker Compose config check)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate dev Docker Compose config
+        run: docker compose -f infra/docker-compose.yml config --quiet
+
+      - name: Validate prod Docker Compose config
+        env:
+          DJANGO_SECRET_KEY: ci-validation-placeholder
+          DJANGO_ALLOWED_HOSTS: api.santoahorro.ar
+          DJANGO_ADMIN_URL: custom-admin/
+          CORS_ALLOWED_ORIGINS: https://app.santoahorro.ar
+          CSRF_TRUSTED_ORIGINS: https://app.santoahorro.ar
+          POSTGRES_DB: santoahorro
+          POSTGRES_USER: santoahorro
+          POSTGRES_PASSWORD: ci-validation-password
+        run: docker compose -f infra/docker-compose.prod.yml config --quiet
