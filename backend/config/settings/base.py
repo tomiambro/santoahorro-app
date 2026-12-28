@@ -133,6 +133,7 @@ STORAGES = {
 }
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+AUTH_USER_MODEL = "accounts.User"
 
 # Section 8.5 — Application Security & Defense-in-Depth Baseline
 SESSION_COOKIE_HTTPONLY = True

@@ -25,8 +25,14 @@ class SecurityHeadersMiddleware:
             csp = DOCS_CSP
         elif request.path.startswith(f"/{settings.ADMIN_URL}"):
             csp = (
-                "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
-                "img-src 'self' data:; frame-ancestors 'none'; base-uri 'self'"
+                "default-src 'self'; "
+                "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; "
+                "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; "
+                "img-src 'self' data: https://tile.openstreetmap.org "
+                "https://*.tile.openstreetmap.org; "
+                "connect-src 'self' https://tile.openstreetmap.org "
+                "https://*.tile.openstreetmap.org; "
+                "frame-ancestors 'none'; base-uri 'self'"
             )
         else:
             csp = STRICT_API_CSP
