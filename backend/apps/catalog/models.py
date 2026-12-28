@@ -151,6 +151,13 @@ class BankIssuer(models.Model):
     def __str__(self) -> str:
         return self.display_name
 
+    def save(self, *args, **kwargs) -> None:
+        if self.bcra_code == "":
+            self.bcra_code = None
+        if self.modo_hub_id == "":
+            self.modo_hub_id = None
+        super().save(*args, **kwargs)
+
 
 class Discount(TimeStampedModel):
     store = models.ForeignKey(
@@ -273,8 +280,7 @@ class Discount(TimeStampedModel):
                 name="chk_discount_valid_days_mask",
             ),
             CheckConstraint(
-                condition=Q(percent_off__isnull=True)
-                | Q(percent_off__gte=1, percent_off__lte=100),
+                condition=Q(percent_off__isnull=True) | Q(percent_off__gte=1, percent_off__lte=100),
                 name="chk_discount_percent_range",
             ),
             CheckConstraint(
@@ -284,7 +290,11 @@ class Discount(TimeStampedModel):
             ),
             CheckConstraint(
                 condition=(
-                    Q(benefit_type=BenefitType.INSTALLMENTS) & Q(installments_count__gte=1)
+                    Q(
+                        benefit_type=BenefitType.INSTALLMENTS,
+                        installments_count__isnull=False,
+                        installments_count__gte=1,
+                    )
                 )
                 | (~Q(benefit_type=BenefitType.INSTALLMENTS) & Q(percent_off__isnull=False)),
                 name="chk_discount_benefit_fields",
@@ -297,7 +307,7 @@ class Discount(TimeStampedModel):
             ),
             UniqueConstraint(
                 fields=["store", "external_ref"],
-                condition=Q(external_ref__isnull=False),
+                condition=Q(external_ref__isnull=False) & ~Q(external_ref=""),
                 name="uniq_discount_store_external_ref",
             ),
         ]
@@ -311,6 +321,11 @@ class Discount(TimeStampedModel):
         bank = f" {self.bank_issuer_id}" if self.bank_issuer_id else ""
         return f"{headline} {self.payment_method_id}{bank} @ {self.store.name}"
 
+    def save(self, *args, **kwargs) -> None:
+        if self.external_ref == "":
+            self.external_ref = None
+        super().save(*args, **kwargs)
+
     def clean(self) -> None:
         super().clean()
         if self.benefit_type == BenefitType.INSTALLMENTS:
@@ -323,9 +338,7 @@ class Discount(TimeStampedModel):
                 {"percent_off": "Cashback and instant discount promos require percent_off."}
             )
         if self.valid_from and self.valid_until and self.valid_until < self.valid_from:
-            raise ValidationError(
-                {"valid_until": "valid_until must be on or after valid_from."}
-            )
+            raise ValidationError({"valid_until": "valid_until must be on or after valid_from."})
 
     def effective_categories(self) -> set[str]:
         base = (
@@ -342,9 +355,7 @@ class Discount(TimeStampedModel):
         if self.status != DiscountStatus.ACTIVE:
             return False
         local_date = (
-            timezone.now().astimezone(ARGENTINA_TZ).date()
-            if target_date is None
-            else target_date
+            timezone.now().astimezone(ARGENTINA_TZ).date() if target_date is None else target_date
         )
         if self.valid_from and local_date < self.valid_from:
             return False

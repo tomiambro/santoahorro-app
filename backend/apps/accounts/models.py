@@ -2,7 +2,7 @@ import uuid
 
 from django.contrib.auth.models import AbstractUser
 from django.db import models
-from django.db.models import UniqueConstraint
+from django.db.models import CheckConstraint, Q, UniqueConstraint
 
 from apps.core.models import TimeStampedModel
 
@@ -37,9 +37,20 @@ class User(AbstractUser):
 
     class Meta:
         ordering = ("-created_at",)
+        constraints = [
+            CheckConstraint(
+                condition=Q(role__in=[UserRole.COMPRADOR, UserRole.ADMIN]),
+                name="chk_user_role_phase1",
+            ),
+        ]
 
     def __str__(self) -> str:
         return self.display_name or self.email or self.username
+
+    def save(self, *args, **kwargs) -> None:
+        if self.google_sub == "":
+            self.google_sub = None
+        super().save(*args, **kwargs)
 
 
 class UserPaymentPreference(TimeStampedModel):

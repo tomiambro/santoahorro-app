@@ -28,8 +28,10 @@ class SecurityHeadersMiddleware:
                 "default-src 'self'; "
                 "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; "
                 "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; "
-                "img-src 'self' data: https://tile.openstreetmap.org https://*.tile.openstreetmap.org; "
-                "connect-src 'self' https://tile.openstreetmap.org https://*.tile.openstreetmap.org; "
+                "img-src 'self' data: https://tile.openstreetmap.org "
+                "https://*.tile.openstreetmap.org; "
+                "connect-src 'self' https://tile.openstreetmap.org "
+                "https://*.tile.openstreetmap.org; "
                 "frame-ancestors 'none'; base-uri 'self'"
             )
         else:
