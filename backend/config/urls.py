@@ -1,0 +1,19 @@
+from django.conf import settings
+from django.contrib import admin
+from django.urls import path
+from ninja import NinjaAPI
+
+from apps.core.api import router as core_router
+
+api = NinjaAPI(
+    title="santoahorro.ar API",
+    version="0.1.0",
+    docs_url="/docs" if settings.ENABLE_API_DOCS else None,
+    openapi_url="/openapi.json" if settings.ENABLE_API_DOCS else None,
+)
+api.add_router("", core_router)
+
+urlpatterns = [
+    path(settings.ADMIN_URL, admin.site.urls),
+    path("api/", api.urls),
+]
