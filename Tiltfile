@@ -1,7 +1,11 @@
 # Local development orchestrator for santoahorro-app (Docker Compose + Vite PWA).
 # No Kubernetes required: run `tilt up` from repo root.
 
-docker_compose("./infra/docker-compose.yml")
+COMPOSE_PROJECT = "santoahorro-dev"
+COMPOSE_FILE = "./infra/docker-compose.yml"
+COMPOSE_EXEC = "docker compose -p {} -f {} exec -T".format(COMPOSE_PROJECT, COMPOSE_FILE)
+
+docker_compose(COMPOSE_FILE, project_name=COMPOSE_PROJECT)
 
 dc_resource("db", labels=["data"])
 dc_resource("pgbouncer", labels=["data"], resource_deps=["db"])
@@ -42,7 +46,7 @@ local_resource(
 # Manual one-click actions in the Tilt UI
 local_resource(
     "db-migrate",
-    cmd="docker compose -f infra/docker-compose.yml exec -T backend python manage.py migrate",
+    cmd="{} backend python manage.py migrate".format(COMPOSE_EXEC),
     resource_deps=["backend"],
     labels=["tasks"],
     auto_init=False,
@@ -51,8 +55,8 @@ local_resource(
 
 local_resource(
     "backend-tests",
-    cmd="docker compose -f infra/docker-compose.yml exec -T backend pytest",
-    resource_deps=["db", "valkey"],
+    cmd="{} backend pytest".format(COMPOSE_EXEC),
+    resource_deps=["backend", "db", "valkey"],
     labels=["tasks"],
     auto_init=False,
     trigger_mode=TRIGGER_MODE_MANUAL,
@@ -60,7 +64,7 @@ local_resource(
 
 local_resource(
     "backend-lint",
-    cmd="docker compose -f infra/docker-compose.yml exec -T backend sh -c 'ruff check . && ruff format --check .'",
+    cmd="{} backend sh -c 'ruff check . && ruff format --check .'".format(COMPOSE_EXEC),
     resource_deps=["backend"],
     labels=["tasks"],
     auto_init=False,
