@@ -1,0 +1,57 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: dark;
+  --bg-canvas: #0a0a0c;
+  --bg-surface: #121316;
+  --bg-elevated: #1a1c21;
+  --border-subtle: rgba(255, 255, 255, 0.08);
+  --text-primary: #f5f6f8;
+  --text-secondary: #8e929b;
+
+  /* Payment-method accents (North Star Section 7.2) */
+  --pm-modo: #00b87c;
+  --pm-mercado-pago: #009ee3;
+  --pm-cuenta-dni: #16a34a;
+  --pm-efectivo: #f59e0b;
+  --pm-transferencia: #6366f1;
+  --pm-debito: #3b82f6;
+  --pm-credito: #e11d48;
+  --pm-nfc: #f97316;
+
+  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+
+@media (prefers-color-scheme: light) {
+  :root {
+    color-scheme: light;
+    --bg-canvas: #f8f9fa;
+    --bg-surface: #ffffff;
+    --bg-elevated: #f1f3f5;
+    --border-subtle: rgba(15, 23, 42, 0.08);
+    --text-primary: #0f1115;
+    --text-secondary: #5c6370;
+  }
+}
+
+@layer base {
+  html {
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100dvh;
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+    overflow-x: clip;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
