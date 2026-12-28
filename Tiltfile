@@ -32,7 +32,7 @@ dc_resource(
 
 local_resource(
     "web",
-    serve_cmd="npm run dev -- --host 0.0.0.0 --port 5173",
+    serve_cmd="npm run dev -- --host 0.0.0.0 --port 5173 --strictPort",
     serve_dir="./web",
     resource_deps=["backend"],
     labels=["frontend"],
