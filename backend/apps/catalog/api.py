@@ -9,6 +9,7 @@ from apps.catalog.schemas import (
     CatalogMetaResponse,
     ErrorResponse,
     MapDealsResponse,
+    PaymentOptionsResponse,
     StoreDetailResponse,
     TodayDealsResponse,
 )
@@ -29,6 +30,7 @@ from apps.catalog.services.queries import (
     parse_payment_filters,
     query_catalog_meta,
     query_map_deals,
+    query_payment_options,
     query_store_detail,
     query_today_deals,
     resolve_effective_day_and_date,
@@ -91,6 +93,19 @@ def catalog_meta(request: HttpRequest, response: HttpResponse):
     payload = cache_get_json(cache_key)
     if payload is None:
         payload = query_catalog_meta()
+        cache_set_json(cache_key, payload, timeout=CATALOG_META_TTL_SECONDS)
+    _apply_cache_headers(response, has_session_cookie=has_session_cookie, public_cc=_PUBLIC_META_CC)
+    return payload
+
+
+@router.get("/catalog/payment-options", response=PaymentOptionsResponse)
+def catalog_payment_options(request: HttpRequest, response: HttpResponse):
+    has_session_cookie = settings.SESSION_COOKIE_NAME in request.COOKIES
+    ver = get_catalog_cache_version()
+    cache_key = f"catalog:payment_options:v1:{ver}"
+    payload = cache_get_json(cache_key)
+    if payload is None:
+        payload = query_payment_options()
         cache_set_json(cache_key, payload, timeout=CATALOG_META_TTL_SECONDS)
     _apply_cache_headers(response, has_session_cookie=has_session_cookie, public_cc=_PUBLIC_META_CC)
     return payload
