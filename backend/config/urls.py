@@ -3,6 +3,7 @@ from django.contrib import admin
 from django.urls import path
 from ninja import NinjaAPI
 
+from apps.catalog.api import router as catalog_router
 from apps.core.api import router as core_router
 
 api = NinjaAPI(
@@ -12,6 +13,7 @@ api = NinjaAPI(
     openapi_url="/openapi.json" if settings.ENABLE_API_DOCS else None,
 )
 api.add_router("", core_router)
+api.add_router("", catalog_router)
 
 urlpatterns = [
     path(settings.ADMIN_URL, admin.site.urls),
