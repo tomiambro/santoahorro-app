@@ -19,6 +19,8 @@ from apps.catalog.choices import (
     DiscountSource,
     DiscountStatus,
     PromoChannel,
+    ScrapeRunStatus,
+    ScrapeRunType,
     StoreType,
     WeekdayBit,
     ZonaAmba,
@@ -247,6 +249,8 @@ class Discount(TimeStampedModel):
         related_name="submitted_discounts",
     )
     external_ref = models.CharField(max_length=160, null=True, blank=True)
+    source_key = models.CharField(max_length=64, blank=True, default="", db_index=True)
+    missed_runs_count = models.PositiveSmallIntegerField(default=0)
     upvotes_count = models.PositiveIntegerField(default=0)
     downvotes_count = models.PositiveIntegerField(default=0)
     last_validated_at = models.DateTimeField(null=True, blank=True)
@@ -268,6 +272,10 @@ class Discount(TimeStampedModel):
             Index(
                 fields=["status", "source"],
                 name="idx_discount_status_source",
+            ),
+            Index(
+                fields=["source_key", "status"],
+                name="idx_discount_source_key_status",
             ),
         ]
         constraints = [
@@ -362,3 +370,37 @@ class Discount(TimeStampedModel):
         if self.valid_until and local_date > self.valid_until:
             return False
         return bool(self.valid_days_mask & (1 << local_date.weekday()))
+
+
+class ScrapeRun(TimeStampedModel):
+    """Observability record for each Oficial store-seeder or promo-scraper execution."""
+
+    source_key = models.CharField(max_length=64, db_index=True)
+    run_type = models.CharField(
+        max_length=16,
+        choices=ScrapeRunType.choices,
+        default=ScrapeRunType.PROMOS,
+    )
+    started_at = models.DateTimeField(default=timezone.now, db_index=True)
+    finished_at = models.DateTimeField(null=True, blank=True)
+    status = models.CharField(
+        max_length=16,
+        choices=ScrapeRunStatus.choices,
+        default=ScrapeRunStatus.RUNNING,
+        db_index=True,
+    )
+    fetched_count = models.PositiveIntegerField(default=0)
+    created_count = models.PositiveIntegerField(default=0)
+    updated_count = models.PositiveIntegerField(default=0)
+    expired_count = models.PositiveIntegerField(default=0)
+    skipped_count = models.PositiveIntegerField(default=0)
+    error_summary = models.TextField(blank=True, default="")
+
+    class Meta:
+        ordering = ("-started_at",)
+        indexes = [
+            Index(fields=["source_key", "-started_at"], name="idx_scraperun_source_started"),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.source_key} ({self.status}) @ {self.started_at:%Y-%m-%d %H:%M}"

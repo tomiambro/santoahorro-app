@@ -7,7 +7,7 @@ from django.http import HttpRequest
 from django.utils import timezone
 
 from apps.catalog.choices import BenefitType, DiscountStatus, format_valid_days_mask
-from apps.catalog.models import BankIssuer, Chain, Discount, PaymentMethod, Store
+from apps.catalog.models import BankIssuer, Chain, Discount, PaymentMethod, ScrapeRun, Store
 
 
 class AmbaOSMWidget(OSMWidget):
@@ -93,6 +93,7 @@ class DiscountAdmin(admin.ModelAdmin):
         ModerationQueueFilter,
         "status",
         "source",
+        "source_key",
         "benefit_type",
         "channel",
         "payment_method",
@@ -104,6 +105,7 @@ class DiscountAdmin(admin.ModelAdmin):
         "store__name",
         "store__barrio",
         "store__chain__display_name",
+        "source_key",
         "external_ref",
         "conditions",
         "eligibility_note",
@@ -123,6 +125,7 @@ class DiscountAdmin(admin.ModelAdmin):
                     "bank_issuer",
                     "channel",
                     "source",
+                    "source_key",
                     "status",
                     "submitted_by",
                     "external_ref",
@@ -165,6 +168,7 @@ class DiscountAdmin(admin.ModelAdmin):
                     "id",
                     "upvotes_count",
                     "downvotes_count",
+                    "missed_runs_count",
                     "last_validated_at",
                     "last_scraped_at",
                     "created_at",
@@ -201,3 +205,45 @@ class DiscountAdmin(admin.ModelAdmin):
     def reject_discounts(self, request: HttpRequest, queryset: QuerySet[Discount]) -> None:
         updated = queryset.update(status=DiscountStatus.REJECTED)
         self.message_user(request, f"{updated} discount(s) rejected.")
+
+
+@admin.register(ScrapeRun)
+class ScrapeRunAdmin(admin.ModelAdmin):
+    list_display = (
+        "source_key",
+        "run_type",
+        "status",
+        "started_at",
+        "duration_display",
+        "fetched_count",
+        "created_count",
+        "updated_count",
+        "expired_count",
+        "skipped_count",
+    )
+    list_filter = ("source_key", "run_type", "status")
+    search_fields = ("source_key", "error_summary")
+    date_hierarchy = "started_at"
+    readonly_fields = (
+        "id",
+        "source_key",
+        "run_type",
+        "started_at",
+        "finished_at",
+        "status",
+        "fetched_count",
+        "created_count",
+        "updated_count",
+        "expired_count",
+        "skipped_count",
+        "error_summary",
+        "created_at",
+        "updated_at",
+    )
+
+    @admin.display(description="Duration")
+    def duration_display(self, obj: ScrapeRun) -> str:
+        if not obj.finished_at:
+            return "—"
+        seconds = (obj.finished_at - obj.started_at).total_seconds()
+        return f"{seconds:.1f}s"
