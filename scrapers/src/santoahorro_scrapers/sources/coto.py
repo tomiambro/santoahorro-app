@@ -8,42 +8,26 @@ from santoahorro_scrapers.base.client import HttpClient
 from santoahorro_scrapers.base.models import (
     ALL_DAYS_MASK,
     BenefitType,
-    PaymentMethodId,
     PromoChannel,
     RawPayload,
     ScrapedDiscount,
 )
 from santoahorro_scrapers.base.parsing import (
+    detect_payment_method_and_bank,
     is_non_amba_only_promo,
-    normalize_bank_key,
     normalize_key,
     parse_cap_ars,
     parse_card_scope,
     parse_eligibility_note,
     parse_excluded_categories,
     parse_is_stackable,
+    parse_min_purchase_ars,
     parse_spanish_weekdays,
     truncate_text,
 )
 from santoahorro_scrapers.base.scraper import BaseScraper
 
 COTO_PROMOS_URL = "https://www.coto.com.ar/descuentos"
-
-
-def _detect_payment_method(norm_text: str) -> PaymentMethodId:
-    if "modo" in norm_text:
-        return "modo"
-    if "mercado pago" in norm_text or "mercadopago" in norm_text:
-        return "mercado_pago"
-    if "cuenta dni" in norm_text:
-        return "cuenta_dni"
-    if "debito" in norm_text and "credito" not in norm_text:
-        return "debito"
-    if "credito" in norm_text:
-        return "credito"
-    if "debito" in norm_text:
-        return "debito"
-    return "credito"
 
 
 class CotoPromosScraper(BaseScraper):
@@ -107,8 +91,7 @@ class CotoPromosScraper(BaseScraper):
             img_hints = " ".join(
                 f"{img.get('alt', '')} {img.get('src', '')}" for img in card.find_all("img")
             )
-            bank_id = normalize_bank_key(f"{img_hints} {text}")
-            pm_id = _detect_payment_method(norm)
+            pm_id, bank_id = detect_payment_method_and_bank(f"{img_hints} {text}", text)
             valid_days_mask = parse_spanish_weekdays(text) or ALL_DAYS_MASK
 
             has_online = "online" in norm
@@ -142,6 +125,7 @@ class CotoPromosScraper(BaseScraper):
                     installments_count=installments_count,
                     cap_amount_ars=cap_amount_ars,
                     cap_period=cap_period,
+                    min_purchase_ars=parse_min_purchase_ars(text),
                     channel=channel,
                     valid_days_mask=valid_days_mask,
                     excluded_categories=parse_excluded_categories(text),

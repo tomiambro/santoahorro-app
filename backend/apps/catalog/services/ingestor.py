@@ -34,6 +34,7 @@ _CORE_TERM_FIELDS = (
     "installments_count",
     "cap_amount_ars",
     "cap_period",
+    "min_purchase_ars",
     "channel",
     "valid_days_mask",
     "applicable_categories",
@@ -153,7 +154,10 @@ def ingest_stores(
                 if item.chain_id:
                     nearby_qs = nearby_qs.filter(chain_id=item.chain_id)
                 else:
-                    nearby_qs = nearby_qs.filter(chain__isnull=True, store_type=item.store_type)
+                    nearby_qs = nearby_qs.filter(
+                        chain__is_single_store=True,
+                        store_type=item.store_type,
+                    )
                 existing = nearby_qs.first()
 
             is_full_basket = (
@@ -237,6 +241,7 @@ def _core_terms_from_model(d: Discount) -> tuple:
         d.installments_count,
         d.cap_amount_ars,
         d.cap_period,
+        d.min_purchase_ars,
         d.channel,
         d.valid_days_mask,
         tuple(d.applicable_categories) if d.applicable_categories is not None else None,
@@ -253,6 +258,7 @@ def _core_terms_from_deal(deal: ScrapedDiscount, bank_id: str | None) -> tuple:
         deal.installments_count,
         deal.cap_amount_ars,
         deal.cap_period,
+        deal.min_purchase_ars,
         deal.channel,
         deal.valid_days_mask,
         tuple(deal.applicable_categories) if deal.applicable_categories is not None else None,
@@ -267,6 +273,11 @@ def _resolve_bank_and_backfill(
     by_hub: dict[str, BankIssuer],
     dry_run: bool,
 ) -> str | None:
+    if deal.payment_method_id == "mercado_pago" and not (
+        deal.bank_issuer_id or deal.bank_bcra_code or deal.bank_modo_hub_id
+    ):
+        return None
+
     bank: BankIssuer | None = None
     if deal.bank_bcra_code:
         bcra = deal.bank_bcra_code.strip().zfill(4)
@@ -296,34 +307,21 @@ def _resolve_bank_and_backfill(
     return bank.id
 
 
-def _match_stores_for_deal(
+def _match_chains_for_deal(
     deal: ScrapedDiscount,
-    all_stores: list[tuple[str, str | None, str, str, str, str, str]],
-) -> list[tuple[str, str]]:
-    """Return list of (store_id, zona_amba) matching a ScrapedDiscount target."""
-    if deal.store_external_id:
-        return [
-            (sid, zona)
-            for sid, _cid, _st, _fmt, zona, ext_src, ext_id in all_stores
-            if ext_id == deal.store_external_id
-            and (not deal.store_external_source or ext_src == deal.store_external_source)
-        ]
-
-    fmt_set = {f.lower() for f in deal.store_format_filter} if deal.store_format_filter else None
+    all_chains: list[tuple[str, str]],
+) -> list[str]:
+    """Return list of chain_ids matching a ScrapedDiscount target."""
     type_set = set(deal.store_type_filter) if deal.store_type_filter else None
-    zona_set = set(deal.zona_amba_filter) if deal.zona_amba_filter else None
-
-    matched: list[tuple[str, str]] = []
-    for sid, cid, stype, sfmt, zona, _ext_src, _ext_id in all_stores:
+    matched: list[str] = []
+    for cid, stype in all_chains:
         if deal.chain_id and cid != deal.chain_id:
             continue
         if type_set and stype not in type_set:
             continue
-        if fmt_set and sfmt.lower() not in fmt_set:
+        if not deal.chain_id and not type_set:
             continue
-        if zona_set and zona not in zona_set:
-            continue
-        matched.append((sid, zona))
+        matched.append(cid)
     return matched
 
 
@@ -335,7 +333,7 @@ def ingest_discounts(
     error_summary: str = "",
     dry_run: bool = False,
 ) -> IngestResult:
-    """Idempotently upsert Oficial discounts, preserve votes, and expire stale entries safely."""
+    """Idempotently upsert chain-level Oficial discounts, preserve votes, and expire stale rows."""
     started_at = timezone.now()
     today = today_argentina()
     result = IngestResult(source_key=source_key, status=run_status, fetched_count=len(deals))
@@ -346,33 +344,23 @@ def ingest_discounts(
     by_bcra = {b.bcra_code.zfill(4): b for b in banks if b.bcra_code}
     by_hub = {b.modo_hub_id.lower(): b for b in banks if b.modo_hub_id}
 
-    all_stores = list(
-        Store.objects.values_list(
-            "id",
-            "chain_id",
-            "store_type",
-            "store_format",
-            "zona_amba",
-            "external_source",
-            "external_id",
-        )
-    )
+    all_chains = list(Chain.objects.values_list("id", "store_type"))
 
-    # Deduplicate expanded (store_id, external_ref) entries within the same batch.
-    expanded: dict[tuple[str, str], tuple[ScrapedDiscount, str | None, str]] = {}
+    # Deduplicate (chain_id, external_ref) entries within the same batch.
+    expanded: dict[tuple[str, str], tuple[ScrapedDiscount, str | None]] = {}
     for deal in deals:
         if deal.payment_method_id not in valid_pms:
             result.skipped_count += 1
             continue
         bank_id = _resolve_bank_and_backfill(deal, by_id, by_bcra, by_hub, dry_run=dry_run)
-        targets = _match_stores_for_deal(deal, all_stores)
+        targets = _match_chains_for_deal(deal, all_chains)
         if not targets:
             result.skipped_count += 1
             continue
-        for store_id, zona in targets:
-            expanded[(str(store_id), deal.external_ref)] = (deal, bank_id, zona)
+        for chain_id in targets:
+            expanded[(chain_id, deal.external_ref)] = (deal, bank_id)
 
-    touched_zones: set[str] = set()
+    touched_chain_ids: set[str] = set()
     now = timezone.now()
 
     with transaction.atomic():
@@ -383,20 +371,20 @@ def ingest_discounts(
             else Discount.objects.none()
         )
         existing_map: dict[tuple[str, str], Discount] = {
-            (str(row.store_id), row.external_ref): row for row in existing_rows if row.external_ref
+            (row.chain_id, row.external_ref): row for row in existing_rows if row.external_ref
         }
 
         to_create: list[Discount] = []
         to_update: list[Discount] = []
         unchanged_ids: list = []
 
-        for key, (deal, bank_id, zona) in expanded.items():
-            store_id, ext_ref = key
+        for key, (deal, bank_id) in expanded.items():
+            chain_id, ext_ref = key
             existing = existing_map.get(key)
             if existing is None:
                 to_create.append(
                     Discount(
-                        store_id=store_id,
+                        chain_id=chain_id,
                         payment_method_id=deal.payment_method_id,
                         bank_issuer_id=bank_id,
                         benefit_type=deal.benefit_type,
@@ -404,6 +392,7 @@ def ingest_discounts(
                         installments_count=deal.installments_count,
                         cap_amount_ars=deal.cap_amount_ars,
                         cap_period=deal.cap_period,
+                        min_purchase_ars=deal.min_purchase_ars,
                         unified_cap_group=deal.unified_cap_group,
                         channel=deal.channel,
                         valid_days_mask=deal.valid_days_mask,
@@ -423,7 +412,7 @@ def ingest_discounts(
                         last_scraped_at=now,
                     )
                 )
-                touched_zones.add(zona)
+                touched_chain_ids.add(chain_id)
             else:
                 terms_changed = _core_terms_from_model(existing) != _core_terms_from_deal(
                     deal, bank_id
@@ -462,6 +451,7 @@ def ingest_discounts(
                     existing.installments_count = deal.installments_count
                     existing.cap_amount_ars = deal.cap_amount_ars
                     existing.cap_period = deal.cap_period
+                    existing.min_purchase_ars = deal.min_purchase_ars
                     existing.channel = deal.channel
                     existing.valid_days_mask = deal.valid_days_mask
                     existing.applicable_categories = deal.applicable_categories
@@ -480,7 +470,7 @@ def ingest_discounts(
 
                 to_update.append(existing)
                 result.updated_count += 1
-                touched_zones.add(zona)
+                touched_chain_ids.add(chain_id)
 
         if to_create:
             Discount.objects.bulk_create(to_create, batch_size=BULK_BATCH_SIZE)
@@ -513,9 +503,9 @@ def ingest_discounts(
                 source_key=source_key,
                 status=DiscountStatus.ACTIVE,
             ).filter(Q(missed_runs_count__gte=2) | Q(valid_until__lt=today))
-            expired_zones = set(expire_qs.values_list("store__zona_amba", flat=True))
+            expired_chain_ids = set(expire_qs.values_list("chain_id", flat=True))
             result.expired_count = expire_qs.update(status=DiscountStatus.EXPIRED, updated_at=now)
-            touched_zones.update(expired_zones)
+            touched_chain_ids.update(expired_chain_ids)
 
         if dry_run:
             transaction.set_rollback(True)
@@ -536,5 +526,14 @@ def ingest_discounts(
             result.scrape_run_id = str(run.id)
 
     if not dry_run and (result.created_count or result.updated_count or result.expired_count):
+        touched_zones = (
+            set(
+                Store.objects.filter(chain_id__in=touched_chain_ids)
+                .values_list("zona_amba", flat=True)
+                .distinct()
+            )
+            if touched_chain_ids
+            else set()
+        )
         bump_catalog_cache_versions(touched_zones)
     return result

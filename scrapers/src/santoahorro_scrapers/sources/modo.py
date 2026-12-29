@@ -24,6 +24,7 @@ from santoahorro_scrapers.base.parsing import (
     parse_eligibility_note,
     parse_excluded_categories,
     parse_is_stackable,
+    parse_min_purchase_ars,
     today_argentina,
     truncate_text,
 )
@@ -194,7 +195,11 @@ class ModoPromosScraper(BaseScraper):
             if is_non_amba_only_promo(f"{name} {validity_place} {participating_bank} {slug}"):
                 continue
 
-            chain_id, _ = normalize_chain_id(f"{validity_place} {name} {slug}")
+            chain_id, _ = normalize_chain_id(validity_place) if validity_place else (None, "")
+            if chain_id is None:
+                chain_id, _ = normalize_chain_id(slug)
+            if chain_id is None:
+                chain_id, _ = normalize_chain_id(name)
             store_type_filter = None
             if chain_id is None:
                 vp_norm = validity_place.strip().lower()
@@ -270,6 +275,7 @@ class ModoPromosScraper(BaseScraper):
 
             excluded = parse_excluded_categories(terms_text)
             is_stackable = parse_is_stackable(f"{faq_text} {terms_text}")
+            min_purchase_ars = parse_min_purchase_ars(f"{card.get('benefit') or ''} {terms_text}")
 
             card_bits: list[str] = []
             if benefit.get("debit_list"):
@@ -324,6 +330,7 @@ class ModoPromosScraper(BaseScraper):
                         benefit_type=benefit_type,
                         percent_off=percent_off,
                         installments_count=installments_count,
+                        min_purchase_ars=min_purchase_ars,
                         cap_amount_ars=cap_amount_ars,
                         cap_period=cap_period,
                         channel=channel,

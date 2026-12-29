@@ -7,7 +7,6 @@ from santoahorro_scrapers.base.client import BROWSER_LIKE_UA, HttpClient
 from santoahorro_scrapers.base.models import (
     ALL_DAYS_MASK,
     BenefitType,
-    PaymentMethodId,
     PromoChannel,
     RawPayload,
     ScrapedDiscount,
@@ -15,14 +14,15 @@ from santoahorro_scrapers.base.models import (
     weekdays_to_mask,
 )
 from santoahorro_scrapers.base.parsing import (
+    detect_payment_method_and_bank,
     is_non_amba_only_promo,
-    normalize_bank_key,
     normalize_key,
     parse_cap_ars,
     parse_card_scope,
     parse_eligibility_note,
     parse_excluded_categories,
     parse_is_stackable,
+    parse_min_purchase_ars,
     today_argentina,
     truncate_text,
 )
@@ -70,23 +70,6 @@ def _parse_validity_end(terms: str) -> date | None:
         return date(year, month, day)
     except ValueError:
         return None
-
-
-def _detect_payment_method(bank_label: str, norm_text: str) -> PaymentMethodId:
-    combined = f"{normalize_key(bank_label)} {norm_text}"
-    if "modo" in combined:
-        return "modo"
-    if "mercado pago" in combined or "mercadopago" in combined:
-        return "mercado_pago"
-    if "cuenta dni" in combined:
-        return "cuenta_dni"
-    if "debito" in combined and "credito" not in combined:
-        return "debito"
-    if "credito" in combined:
-        return "credito"
-    if "debito" in combined:
-        return "debito"
-    return "credito"
 
 
 class DiaPromosScraper(BaseScraper):
@@ -174,14 +157,14 @@ class DiaPromosScraper(BaseScraper):
             target_banks = bank_names if bank_names else [title]
 
             cap_amount_ars, cap_period = parse_cap_ars(terms)
+            min_purchase_ars = parse_min_purchase_ars(terms)
             excluded = parse_excluded_categories(terms)
             is_stackable = parse_is_stackable(terms)
             card_scope = parse_card_scope(terms)
             eligibility_note = parse_eligibility_note(combined)
 
             for b_name in target_banks:
-                bank_id = normalize_bank_key(f"{b_name} {title}")
-                pm_id = _detect_payment_method(b_name, norm)
+                pm_id, bank_id = detect_payment_method_and_bank(b_name, combined)
                 slug = normalize_key(title or b_name)[:48].replace(" ", "-")
                 bank_key = bank_id or "general"
                 ext_ref = truncate_text(f"dia:{idx}:{slug}:{bank_key}", 160)
@@ -202,6 +185,7 @@ class DiaPromosScraper(BaseScraper):
                         installments_count=installments_count,
                         cap_amount_ars=cap_amount_ars,
                         cap_period=cap_period,
+                        min_purchase_ars=min_purchase_ars,
                         channel=channel,
                         valid_days_mask=valid_days_mask,
                         valid_until=valid_until,

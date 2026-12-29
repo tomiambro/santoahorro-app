@@ -6,7 +6,7 @@ from santoahorro_scrapers.base.client import DEFAULT_USER_AGENT, HttpClient
 from santoahorro_scrapers.base.models import RawPayload, ScrapedStore, StoreType
 from santoahorro_scrapers.base.parsing import (
     classify_amba_location,
-    normalize_chain_id,
+    match_osm_chain,
     truncate_text,
 )
 from santoahorro_scrapers.base.scraper import BaseStoreSeeder
@@ -14,11 +14,17 @@ from santoahorro_scrapers.base.scraper import BaseStoreSeeder
 OVERPASS_URL = "https://overpass-api.de/api/interpreter"
 AMBA_BBOX = "-34.95,-58.95,-34.35,-58.15"
 
+_CHAIN_NAME_RE = (
+    r"Carrefour|Coto|Jumbo|Disco|Vea|ChangoM|Makro|"
+    r"^D[ií]a($|[%\s])|^Supermercados? D[ií]a|^Super D[ií]a|^Market D[ií]a|^Maxi D[ií]a"
+)
+
 OVERPASS_QUERY = f"""
 [out:json][timeout:60];
 (
-  nwr["shop"~"supermarket|convenience|department_store"]["name"~"Carrefour|Coto|Dia|Día|Jumbo|Disco|Vea|ChangoM|Makro",i]({AMBA_BBOX});
-  nwr["shop"~"supermarket|convenience|department_store"]["brand"~"Carrefour|Coto|Dia|Día|Jumbo|Disco|Vea|ChangoM|Makro",i]({AMBA_BBOX});
+  nwr["shop"~"supermarket|convenience|department_store"]["name"~"{_CHAIN_NAME_RE}",i]({AMBA_BBOX});
+  nwr["shop"~"supermarket|convenience|department_store"]["brand"~"{_CHAIN_NAME_RE}",i]({AMBA_BBOX});
+  nwr["shop"~"supermarket|convenience"]["brand:wikidata"="Q925132"]({AMBA_BBOX});
   nwr["amenity"~"pharmacy"]["name"~"Farmacity",i]({AMBA_BBOX});
   nwr["amenity"~"pharmacy"]["brand"~"Farmacity",i]({AMBA_BBOX});
   nwr["shop"~"chemist"]["name"~"Farmacity",i]({AMBA_BBOX});
@@ -81,8 +87,7 @@ class OsmOverpassSeeder(BaseStoreSeeder):
                 continue
 
             name = str(tags.get("name") or tags.get("brand") or "").strip()
-            brand = str(tags.get("brand") or "").strip()
-            chain_id, store_format = normalize_chain_id(f"{brand} {name}")
+            chain_id, store_format = match_osm_chain(tags)
             if chain_id is None:
                 continue
 

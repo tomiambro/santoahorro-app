@@ -9,20 +9,20 @@ from santoahorro_scrapers.base.client import BROWSER_LIKE_UA, HttpClient
 from santoahorro_scrapers.base.models import (
     ALL_DAYS_MASK,
     BenefitType,
-    PaymentMethodId,
     PromoChannel,
     RawPayload,
     ScrapedDiscount,
 )
 from santoahorro_scrapers.base.parsing import (
+    detect_payment_method_and_bank,
     is_non_amba_only_promo,
-    normalize_bank_key,
     normalize_key,
     parse_cap_ars,
     parse_card_scope,
     parse_eligibility_note,
     parse_excluded_categories,
     parse_is_stackable,
+    parse_min_purchase_ars,
     parse_spanish_weekdays,
     truncate_text,
 )
@@ -49,23 +49,6 @@ _SECTION_HEADERS = (
     "mercado pago",
     "american express",
 )
-
-
-def _detect_payment_method(section: str, norm_line: str) -> PaymentMethodId:
-    combined = f"{section} {norm_line}"
-    if "modo" in combined:
-        return "modo"
-    if "mercado pago" in combined or "mercadopago" in combined:
-        return "mercado_pago"
-    if "cuenta dni" in combined:
-        return "cuenta_dni"
-    if "debito" in norm_line and "credito" not in norm_line:
-        return "debito"
-    if "credito" in norm_line:
-        return "credito"
-    if "debito" in norm_line:
-        return "debito"
-    return "credito"
 
 
 def _detect_channel(norm_line: str) -> PromoChannel:
@@ -136,10 +119,10 @@ def _build_deal(
         return None
 
     valid_days_mask = parse_spanish_weekdays(promo_text) or ALL_DAYS_MASK
-    pm_id = _detect_payment_method(section_norm, norm)
-    bank_id = normalize_bank_key(f"{bank_label} {promo_text}")
+    pm_id, bank_id = detect_payment_method_and_bank(bank_label, f"{card_hint} {promo_text}")
     channel = _detect_channel(normalize_key(promo_text))
     cap_amount_ars, cap_period = parse_cap_ars(f"{promo_text} {legal_text}")
+    min_purchase_ars = parse_min_purchase_ars(f"{promo_text} {legal_text}")
     excluded = parse_excluded_categories(f"{promo_text} {legal_text}")
     is_stackable = parse_is_stackable(f"{promo_text} {legal_text}")
     card_scope = parse_card_scope(f"{card_hint} {promo_text}")
@@ -168,6 +151,7 @@ def _build_deal(
         installments_count=installments_count,
         cap_amount_ars=cap_amount_ars,
         cap_period=cap_period,
+        min_purchase_ars=min_purchase_ars,
         channel=channel,
         valid_days_mask=valid_days_mask,
         excluded_categories=excluded,

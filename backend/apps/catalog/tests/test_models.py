@@ -31,7 +31,7 @@ from apps.catalog.models import (
 @pytest.mark.django_db
 def test_reference_data_seeded_accurately() -> None:
     assert PaymentMethod.objects.count() == 8
-    assert BankIssuer.objects.count() == 16
+    assert BankIssuer.objects.count() == 17
     assert Chain.objects.count() == 9
 
     hex_map = dict(PaymentMethod.objects.values_list("id", "accent_hex"))
@@ -46,8 +46,19 @@ def test_reference_data_seeded_accurately() -> None:
         "nfc": "#F97316",
     }
 
-    assert Chain.objects.get(id="farmacity").is_full_basket_chain is False
-    assert Chain.objects.get(id="coto").is_full_basket_chain is True
+    assert PaymentMethod.objects.get(id="mercado_pago").display_name == "MP (dinero en cuenta)"
+    assert BankIssuer.objects.get(id="mercado_pago").display_name == "Mercado Pago"
+
+    farmacity_chain = Chain.objects.get(id="farmacity")
+    assert farmacity_chain.is_full_basket_chain is False
+    assert farmacity_chain.store_type == StoreType.FARMACIA
+    assert farmacity_chain.default_categories == [CategorySlug.FARMACIA]
+
+    coto_chain = Chain.objects.get(id="coto")
+    assert coto_chain.is_full_basket_chain is True
+    assert coto_chain.store_type == StoreType.SUPERMERCADO
+    assert CategorySlug.CARNES in coto_chain.default_categories
+
     assert BankIssuer.objects.get(id="bna").bcra_code == "0011"
     assert BankIssuer.objects.get(id="galicia").bcra_code == "0007"
     assert BankIssuer.objects.get(id="macro").bcra_code == "0285"
@@ -92,6 +103,22 @@ def test_store_defaults_and_directions_url() -> None:
     assert farmacia.is_full_basket is False
     assert farmacia.default_categories == [CategorySlug.FARMACIA]
     assert farmacia.directions_url == "https://maps.app.goo.gl/example"
+
+    # Standalone store auto-creates a 1:1 Chain wrapper
+    verduleria = Store.objects.create(
+        name="Verdulería El Sol",
+        slug="verduleria-el-sol",
+        store_type=StoreType.VERDULERIA,
+        address="Av. Mitre 500",
+        barrio="San Martín",
+        zona_amba=ZonaAmba.GBA_NORTE,
+        location=Point(-58.538, -34.576, srid=4326),
+    )
+    assert verduleria.chain_id == "verduleria-el-sol"
+    assert verduleria.chain.is_single_store is True
+    assert verduleria.chain.is_full_basket_chain is False
+    assert verduleria.chain.store_type == StoreType.VERDULERIA
+    assert verduleria.chain.default_categories == [CategorySlug.FRUTAS_VERDURAS]
 
 
 @pytest.mark.django_db
@@ -159,7 +186,7 @@ def test_discount_phase1_source_constraint_model_and_raw_sql() -> None:
     pm = PaymentMethod.objects.get(id="cuenta_dni")
 
     invalid_discount = Discount(
-        store=store,
+        chain=store.chain,
         payment_method=pm,
         percent_off=20,
         source="comercio",
@@ -171,21 +198,21 @@ def test_discount_phase1_source_constraint_model_and_raw_sql() -> None:
         cursor.execute(
             """
             INSERT INTO catalog_discount (
-                id, created_at, updated_at, store_id, payment_method_id,
+                id, created_at, updated_at, chain_id, payment_method_id,
                 benefit_type, percent_off, channel, valid_days_mask,
                 excluded_categories, unified_cap_group, card_scope,
-                eligibility_note, conditions, source, status,
-                upvotes_count, downvotes_count
+                eligibility_note, conditions, source, source_key,
+                missed_runs_count, status, upvotes_count, downvotes_count
             ) VALUES (
                 gen_random_uuid(), now(), now(), %s, %s,
                 %s, 20, %s, 127,
                 ARRAY[]::varchar[], '', '',
-                '', '', 'comercio', %s,
-                0, 0
+                '', '', 'comercio', '',
+                0, %s, 0, 0
             )
             """,
             [
-                str(store.id),
+                store.chain_id,
                 pm.id,
                 BenefitType.CASHBACK,
                 PromoChannel.INSTORE,
@@ -196,35 +223,39 @@ def test_discount_phase1_source_constraint_model_and_raw_sql() -> None:
 
 @pytest.mark.django_db
 def test_discount_benefit_and_date_constraints() -> None:
-    store = Store.objects.create(
-        name="Jumbo Palermo",
-        slug="jumbo-palermo",
-        chain=Chain.objects.get(id="jumbo"),
-        store_type=StoreType.SUPERMERCADO,
-        address="Av. Bullrich 345",
-        barrio="Palermo",
-        zona_amba=ZonaAmba.CABA,
-        location=Point(-58.4267, -34.5754, srid=4326),
-    )
+    jumbo = Chain.objects.get(id="jumbo")
     pm = PaymentMethod.objects.get(id="modo")
     bank = BankIssuer.objects.get(id="galicia")
 
-    # Installments promo without percent_off is valid (e.g., Cuenta DNI 3 cuotas)
+    # Installments promo without percent_off and with min_purchase_ars is valid
     installment_promo = Discount.objects.create(
-        store=store,
+        chain=jumbo,
         payment_method=pm,
         bank_issuer=bank,
         benefit_type=BenefitType.INSTALLMENTS,
         installments_count=3,
         percent_off=None,
         cap_period=CapPeriod.SIN_TOPE,
+        min_purchase_ars=120000,
         source=DiscountSource.OFICIAL,
     )
     installment_promo.full_clean()
 
+    # min_purchase_ars = 0 fails DB CHECK constraint
+    bad_min_purchase = Discount(
+        chain=jumbo,
+        payment_method=pm,
+        benefit_type=BenefitType.INSTALLMENTS,
+        installments_count=3,
+        min_purchase_ars=0,
+        source=DiscountSource.OFICIAL,
+    )
+    with pytest.raises(IntegrityError), transaction.atomic():
+        bad_min_purchase.save()
+
     # Installments promo missing installments_count fails
     bad_installment = Discount(
-        store=store,
+        chain=jumbo,
         payment_method=pm,
         benefit_type=BenefitType.INSTALLMENTS,
         installments_count=None,
@@ -237,7 +268,7 @@ def test_discount_benefit_and_date_constraints() -> None:
 
     # Cashback missing percent_off fails
     bad_cashback = Discount(
-        store=store,
+        chain=jumbo,
         payment_method=pm,
         benefit_type=BenefitType.CASHBACK,
         percent_off=None,
@@ -250,7 +281,7 @@ def test_discount_benefit_and_date_constraints() -> None:
 
     # valid_until before valid_from fails
     bad_dates = Discount(
-        store=store,
+        chain=jumbo,
         payment_method=pm,
         benefit_type=BenefitType.INSTANT_DISCOUNT,
         percent_off=25,
@@ -266,33 +297,24 @@ def test_discount_benefit_and_date_constraints() -> None:
 
 @pytest.mark.django_db
 def test_discount_partial_unique_external_ref() -> None:
-    store = Store.objects.create(
-        name="Disco Belgrano",
-        slug="disco-belgrano",
-        chain=Chain.objects.get(id="disco"),
-        store_type=StoreType.SUPERMERCADO,
-        address="Av. Cabildo 1500",
-        barrio="Belgrano",
-        zona_amba=ZonaAmba.CABA,
-        location=Point(-58.449, -34.567, srid=4326),
-    )
+    disco = Chain.objects.get(id="disco")
     pm = PaymentMethod.objects.get(id="modo")
     Discount.objects.create(
-        store=store,
+        chain=disco,
         payment_method=pm,
         percent_off=20,
         source=DiscountSource.VECINOS,
         external_ref=None,
     )
     Discount.objects.create(
-        store=store,
+        chain=disco,
         payment_method=pm,
         percent_off=15,
         source=DiscountSource.VECINOS,
         external_ref=None,
     )
     Discount.objects.create(
-        store=store,
+        chain=disco,
         payment_method=pm,
         percent_off=25,
         source=DiscountSource.OFICIAL,
@@ -300,7 +322,7 @@ def test_discount_partial_unique_external_ref() -> None:
     )
     with pytest.raises(IntegrityError), transaction.atomic():
         Discount.objects.create(
-            store=store,
+            chain=disco,
             payment_method=pm,
             percent_off=30,
             source=DiscountSource.OFICIAL,
@@ -310,19 +332,10 @@ def test_discount_partial_unique_external_ref() -> None:
 
 @pytest.mark.django_db
 def test_discount_categories_and_argentina_timezone_validity() -> None:
-    store = Store.objects.create(
-        name="Vea Vicente López",
-        slug="vea-vicente-lopez",
-        chain=Chain.objects.get(id="vea"),
-        store_type=StoreType.SUPERMERCADO,
-        address="Av. Maipú 1500",
-        barrio="Vicente López",
-        zona_amba=ZonaAmba.GBA_NORTE,
-        location=Point(-58.477, -34.525, srid=4326),
-    )
+    vea = Chain.objects.get(id="vea")
     pm = PaymentMethod.objects.get(id="debito")
     discount = Discount.objects.create(
-        store=store,
+        chain=vea,
         payment_method=pm,
         percent_off=25,
         valid_days_mask=build_valid_days_mask([0]),  # Mondays only

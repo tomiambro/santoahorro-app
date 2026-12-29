@@ -74,7 +74,7 @@ class ScrapedStore(BaseModel):
     external_source: str = Field(min_length=1, max_length=40)
     external_id: str = Field(min_length=1, max_length=120)
     name: str = Field(min_length=1, max_length=160)
-    chain_id: str | None = Field(default=None, max_length=64)
+    chain_id: str | None = Field(default=None, max_length=180)
     store_format: str = Field(default="", max_length=60)
     store_type: StoreType = "supermercado"
     is_full_basket: bool | None = None
@@ -91,13 +91,9 @@ class ScrapedDiscount(BaseModel):
     source: Literal["oficial"] = "oficial"
     source_url: HttpUrl
 
-    # Targeting (at least one of chain_id, store_external_id, or store_type_filter required)
-    chain_id: str | None = Field(default=None, max_length=64)
-    store_external_source: str | None = Field(default=None, max_length=40)
-    store_external_id: str | None = Field(default=None, max_length=120)
-    store_format_filter: list[str] | None = None
+    # Targeting (at least one of chain_id or store_type_filter required)
+    chain_id: str | None = Field(default=None, max_length=180)
     store_type_filter: list[StoreType] | None = None
-    zona_amba_filter: list[ZonaAmba] | None = None
 
     # 2-level payment model
     payment_method_id: PaymentMethodId
@@ -110,6 +106,7 @@ class ScrapedDiscount(BaseModel):
     benefit_type: BenefitType = "cashback"
     percent_off: int | None = Field(default=None, ge=1, le=100)
     installments_count: int | None = Field(default=None, ge=1, le=36)
+    min_purchase_ars: int | None = Field(default=None, gt=0)
     cap_amount_ars: int | None = Field(default=None, gt=0)
     cap_period: CapPeriod | None = None
     unified_cap_group: str = Field(default="", max_length=80)
@@ -135,10 +132,8 @@ class ScrapedDiscount(BaseModel):
         if self.valid_from and self.valid_until and self.valid_until < self.valid_from:
             raise ValueError("valid_until must be on or after valid_from")
 
-        if not (self.chain_id or self.store_external_id or self.store_type_filter):
-            raise ValueError(
-                "ScrapedDiscount must target chain_id, store_external_id, or store_type_filter"
-            )
+        if not (self.chain_id or self.store_type_filter):
+            raise ValueError("ScrapedDiscount must target chain_id or store_type_filter")
         return self
 
 

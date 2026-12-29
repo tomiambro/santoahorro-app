@@ -76,9 +76,22 @@ def test_ingest_discounts_idempotent_vote_preservation_and_modo_backfill() -> No
                 zona_amba="caba",
                 latitude=-34.5754,
                 longitude=-58.4267,
-            )
+            ),
+            ScrapedStore(
+                external_source="osm_overpass",
+                external_id="node/201",
+                name="Jumbo Martínez",
+                chain_id="jumbo",
+                store_type="supermercado",
+                address="Av. Santa Fe 1500",
+                barrio="Martínez",
+                zona_amba="gba_norte",
+                latitude=-34.489,
+                longitude=-58.498,
+            ),
         ]
     )
+    assert Store.objects.filter(chain_id="jumbo").count() == 2
     bna = BankIssuer.objects.get(id="bna")
     assert bna.modo_hub_id is None
 
@@ -94,20 +107,25 @@ def test_ingest_discounts_idempotent_vote_preservation_and_modo_backfill() -> No
         percent_off=20,
         cap_amount_ars=25000,
         cap_period="mensual",
+        min_purchase_ars=50000,
         channel="both",
         valid_days_mask=weekdays_to_mask(["tue", "thu"]),
         excluded_categories=["carnes"],
         conditions="20% de reintegro",
     )
 
+    # Chain-level: 1 Discount row even though Jumbo has 2 stores
     res1 = ingest_discounts("modo_promos", [deal])
     assert res1.created_count == 1
+    assert Discount.objects.filter(external_ref="modo:jumbo-20:bna").count() == 1
     assert cache.get("catalog:zone_ver") == 11
 
     bna.refresh_from_db()
     assert bna.modo_hub_id == "nacion"
 
     row = Discount.objects.get(external_ref="modo:jumbo-20:bna")
+    assert row.chain_id == "jumbo"
+    assert row.min_purchase_ars == 50000
     row.upvotes_count = 7
     row.downvotes_count = 1
     row.save(update_fields=["upvotes_count", "downvotes_count"])
@@ -120,10 +138,21 @@ def test_ingest_discounts_idempotent_vote_preservation_and_modo_backfill() -> No
     assert row.upvotes_count == 7
     assert row.downvotes_count == 1
 
-    # Changed core terms (20% -> 25%): votes reset cleanly
-    updated_deal = deal.model_copy(update={"percent_off": 25})
-    res3 = ingest_discounts("modo_promos", [updated_deal])
+    # Changed core terms (min_purchase_ars 50000 -> 80000): votes reset cleanly
+    updated_min = deal.model_copy(update={"min_purchase_ars": 80000})
+    res3 = ingest_discounts("modo_promos", [updated_min])
     assert res3.updated_count == 1
+    row.refresh_from_db()
+    assert row.min_purchase_ars == 80000
+    assert row.upvotes_count == 0
+    assert row.downvotes_count == 0
+
+    # Changed core terms (20% -> 25%): votes reset cleanly
+    row.upvotes_count = 3
+    row.save(update_fields=["upvotes_count"])
+    updated_deal = updated_min.model_copy(update={"percent_off": 25})
+    res4 = ingest_discounts("modo_promos", [updated_deal])
+    assert res4.updated_count == 1
     row.refresh_from_db()
     assert row.percent_off == 25
     assert row.upvotes_count == 0
@@ -222,3 +251,22 @@ def test_commands_admin_and_celery_beat_schedule() -> None:
     resp = client.get(reverse("admin:catalog_scraperun_changelist"))
     assert resp.status_code == 200
     assert "modo_promos" in resp.content.decode()
+
+
+@pytest.mark.django_db
+def test_ingest_mercado_pago_wallet_keeps_bank_issuer_none() -> None:
+    deal = ScrapedDiscount(
+        external_ref="dia:mp-wallet-1",
+        source_url="https://diaonline.supermercadosdia.com.ar/medios-de-pago-y-promociones",
+        chain_id="dia",
+        payment_method_id="mercado_pago",
+        bank_issuer_id=None,
+        bank_name="Mercado Pago",
+        percent_off=10,
+        conditions="Pagando con dinero en cuenta Mercado Pago",
+    )
+    res = ingest_discounts("dia_promos", [deal])
+    assert res.created_count == 1
+    row = Discount.objects.get(external_ref="dia:mp-wallet-1")
+    assert row.payment_method_id == "mercado_pago"
+    assert row.bank_issuer_id is None

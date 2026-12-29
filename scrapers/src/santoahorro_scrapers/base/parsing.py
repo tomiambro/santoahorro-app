@@ -7,6 +7,7 @@ from santoahorro_scrapers.base.models import (
     ALL_DAYS_MASK,
     CapPeriod,
     CategorySlug,
+    PaymentMethodId,
     Weekday,
     ZonaAmba,
     weekdays_to_mask,
@@ -121,6 +122,8 @@ _BANK_NAME_PATTERNS: tuple[tuple[str, str], ...] = (
     ("comafi", "comafi"),
     ("naranja", "naranja_x"),
     ("uala", "uala"),
+    ("mercado pago", "mercado_pago"),
+    ("mercadopago", "mercado_pago"),
 )
 
 _CABA_BARRIOS = frozenset(
@@ -562,9 +565,115 @@ def normalize_bank_key(
     return None
 
 
+_DIA_DENYLIST = (
+    "buen dia",
+    "buenos dias",
+    "dia a dia",
+    "todo el dia",
+    "el dia",
+    "dia y noche",
+    "todos los dias",
+    "cada dia",
+    "nuevo dia",
+    "otro dia",
+    "gran dia",
+    "lindo dia",
+    "mejor dia",
+    "feliz dia",
+    "medio dia",
+    "mediodia",
+    "al dia",
+)
+
+_DIA_ANCHORED_RE = re.compile(
+    r"^(?:(?:supermercados?|super|mini|market|maxi)\s+)?(?:super)?dia"
+    r"(?:%|\s*%|\s+(?:market|maxi|express|tienda|go|&go|barrio|online|sucursal|\d+)"
+    r"|[-_](?:enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|"
+    r"noviembre|diciembre|ene|feb|mar|abr|may|jun|jul|ago|sep|oct|nov|dic)"
+    r"|\s*$)"
+)
+_VEA_ANCHORED_RE = re.compile(
+    r"^(?:(?:supermercados?|super|hiper)\s+)?vea(?:\s+(?:cencosud|market|express|sucursal|\d+)|$)"
+)
+_DISCO_ANCHORED_RE = re.compile(r"^(?:(?:supermercados?|super)\s+)?disco(?:\s+|$)|^disco-")
+_COTO_ANCHORED_RE = re.compile(
+    r"^(?:(?:supermercados?|super|hiper|mini|centro)\s+)?coto(?:\s+|$)|^coto-"
+)
+
+_OSM_WIKIDATA_TO_CHAIN: dict[str, str] = {
+    "Q925132": "dia",
+    "Q217599": "carrefour",
+    "Q5175417": "coto",
+    "Q6310862": "jumbo",
+    "Q5808206": "disco",
+    "Q6159842": "vea",
+    "Q5435595": "farmacity",
+    "Q1042480": "makro",
+}
+
+
+def parse_min_purchase_ars(text: str) -> int | None:
+    """Extract optional minimum purchase threshold in ARS from Spanish promo text."""
+    norm = normalize_key(text)
+    if not norm:
+        return None
+    if "sin minimo de compra" in norm or "sin compra minima" in norm:
+        return None
+    patterns = (
+        r"a partir de\s*\$\s*([\d.,]+)",
+        r"compra minima(?:\s+de)?\s*:?\s*\$\s*([\d.,]+)",
+        r"minimo de compra(?:\s+de)?\s*:?\s*\$\s*([\d.,]+)",
+        r"compras?\s+(?:superiores|mayores|iguales o superiores)\s+a\s*\$\s*([\d.,]+)",
+        r"acumulando\s*\$\s*([\d.,]+)",
+        r"\bdesde\s*\$\s*([\d.,]+)",
+    )
+    for pat in patterns:
+        m = re.search(pat, norm)
+        if m:
+            digits = re.sub(r"[^\d]", "", m.group(1))
+            if digits:
+                val = int(digits)
+                if val > 0:
+                    return val
+    return None
+
+
+def detect_payment_method_and_bank(label: str, text: str) -> tuple[PaymentMethodId, str | None]:
+    """Resolve payment_method_id and canonical bank_issuer_id for Argentine promos.
+
+    Distinguishes Mercado Pago wallet balance ("MP (dinero en cuenta)" -> bank_issuer=None)
+    from Mercado Pago credit/debit/prepaid cards ("credito"/"debito" + bank_issuer="mercado_pago").
+    """
+    norm_label = normalize_key(label)
+    norm_text = normalize_key(text)
+    combined = f"{norm_label} {norm_text}"
+    label_bank = normalize_bank_key(label)
+
+    if "modo" in combined:
+        bank_id = label_bank or normalize_bank_key(text)
+        if bank_id == "mercado_pago":
+            bank_id = None
+        return "modo", bank_id
+    if "cuenta dni" in combined:
+        return "cuenta_dni", "provincia"
+    if label_bank == "mercado_pago" or (
+        label_bank is None and ("mercado pago" in combined or "mercadopago" in combined)
+    ):
+        if "tarjeta de credito" in combined or "tarjetas de credito" in combined:
+            return "credito", "mercado_pago"
+        if "tarjeta de debito" in combined or "tarjeta prepaga" in combined:
+            return "debito", "mercado_pago"
+        return "mercado_pago", None
+    if "debito" in norm_text and "credito" not in norm_text:
+        return "debito", label_bank or normalize_bank_key(text)
+    return "credito", label_bank or normalize_bank_key(text)
+
+
 def normalize_chain_id(text: str) -> tuple[str | None, str]:
     """Resolve a chain name/brand/slug to (canonical chain_id, optional store_format)."""
     norm = normalize_key(text)
+    if not norm:
+        return None, ""
     if "carrefour" in norm:
         fmt = ""
         for candidate, label in (
@@ -581,19 +690,36 @@ def normalize_chain_id(text: str) -> tuple[str | None, str]:
         return "changomas", ""
     if "farmacity" in norm:
         return "farmacity", ""
-    if "coto" in norm:
-        return "coto", ""
     if "jumbo" in norm:
         return "jumbo", ""
-    if "disco" in norm:
-        return "disco", ""
     if "makro" in norm:
         return "makro", ""
-    if re.search(r"\b(?:super)?dia\b", norm):
-        return "dia", ""
-    if re.search(r"\bvea\b", norm):
+    if _COTO_ANCHORED_RE.search(norm):
+        return "coto", ""
+    if _DISCO_ANCHORED_RE.search(norm):
+        return "disco", ""
+    if _VEA_ANCHORED_RE.search(norm):
         return "vea", ""
+    if not any(denied in norm for denied in _DIA_DENYLIST) and _DIA_ANCHORED_RE.search(norm):
+        return "dia", ""
     return None, ""
+
+
+def match_osm_chain(tags: dict[str, str]) -> tuple[str | None, str]:
+    """Strictly match OSM element tags to a known chain using wikidata -> brand -> name."""
+    name = str(tags.get("name") or "").strip()
+    brand = str(tags.get("brand") or "").strip()
+    wikidata = str(tags.get("brand:wikidata") or "").strip()
+
+    if wikidata in _OSM_WIKIDATA_TO_CHAIN:
+        chain_id = _OSM_WIKIDATA_TO_CHAIN[wikidata]
+        _, fmt = normalize_chain_id(f"{brand} {name}")
+        return chain_id, fmt
+
+    if brand:
+        return normalize_chain_id(brand)
+
+    return normalize_chain_id(name)
 
 
 def classify_amba_location(

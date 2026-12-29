@@ -108,12 +108,30 @@ def test_osm_overpass_seeder_parses_nodes_and_ways() -> None:
                     "lon": -58.42,
                     "tags": {"name": "Almacén Pepe", "shop": "convenience"},
                 },
+                {
+                    "type": "node",
+                    "id": 4004,
+                    "lat": -34.59,
+                    "lon": -58.41,
+                    "tags": {"name": "Supermercado Buen Día", "shop": "supermarket"},
+                },
+                {
+                    "type": "node",
+                    "id": 5005,
+                    "lat": -34.595,
+                    "lon": -58.415,
+                    "tags": {
+                        "name": "Supermercado",
+                        "brand:wikidata": "Q925132",
+                        "shop": "supermarket",
+                    },
+                },
             ]
         },
     )
     stores = seeder.parse(raw)
-    assert len(stores) == 2
-    coto, farma = stores
+    assert len(stores) == 3
+    coto, farma, dia = stores
     assert coto.external_id == "node/1001"
     assert coto.chain_id == "coto"
     assert coto.zona_amba == "gba_norte"
@@ -123,3 +141,5 @@ def test_osm_overpass_seeder_parses_nodes_and_ways() -> None:
     assert farma.store_type == "farmacia"
     assert farma.is_full_basket is False
     assert farma.zona_amba == "caba"
+    assert dia.external_id == "node/5005"
+    assert dia.chain_id == "dia"

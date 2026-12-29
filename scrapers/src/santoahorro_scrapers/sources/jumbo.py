@@ -6,7 +6,6 @@ from santoahorro_scrapers.base.client import BROWSER_LIKE_UA, HttpClient
 from santoahorro_scrapers.base.models import (
     ALL_DAYS_MASK,
     BenefitType,
-    PaymentMethodId,
     PromoChannel,
     RawPayload,
     ScrapedDiscount,
@@ -15,14 +14,15 @@ from santoahorro_scrapers.base.models import (
 )
 from santoahorro_scrapers.base.parsing import (
     ARGENTINA_TZ,
+    detect_payment_method_and_bank,
     is_non_amba_only_promo,
-    normalize_bank_key,
     normalize_key,
     parse_cap_ars,
     parse_card_scope,
     parse_eligibility_note,
     parse_excluded_categories,
     parse_is_stackable,
+    parse_min_purchase_ars,
     today_argentina,
     truncate_text,
 )
@@ -66,23 +66,6 @@ def _ts_to_date(val: Any) -> date | None:
     if ts <= 0:
         return None
     return datetime.fromtimestamp(ts, tz=UTC).astimezone(ARGENTINA_TZ).date()
-
-
-def _detect_payment_method(bank_name: str, norm_text: str) -> PaymentMethodId:
-    combined = f"{normalize_key(bank_name)} {norm_text}"
-    if "modo" in combined:
-        return "modo"
-    if "mercado pago" in combined or "mercadopago" in combined:
-        return "mercado_pago"
-    if "cuenta dni" in combined:
-        return "cuenta_dni"
-    if "debito" in combined and "credito" not in combined:
-        return "debito"
-    if "credito" in combined or "cuota" in combined:
-        return "credito"
-    if "debito" in combined:
-        return "debito"
-    return "credito"
 
 
 class JumboPromosScraper(BaseScraper):
@@ -178,7 +161,7 @@ class JumboPromosScraper(BaseScraper):
             else:
                 channel = "instore"
 
-            payment_method_id = _detect_payment_method(banks_label, norm)
+            min_purchase_ars = parse_min_purchase_ars(f"{info} {legals}")
             cap_amount_ars, cap_period = parse_cap_ars(f"{info} {legals}")
             excluded = parse_excluded_categories(f"{info} {legals}")
             is_stackable = parse_is_stackable(f"{info} {legals}")
@@ -187,7 +170,9 @@ class JumboPromosScraper(BaseScraper):
 
             target_banks = bank_names if bank_names else [""]
             for b_name in target_banks:
-                bank_id = normalize_bank_key(b_name)
+                payment_method_id, bank_id = detect_payment_method_and_bank(
+                    b_name, f"{discount_text} {installments_text} {info}"
+                )
                 slug_bank = bank_id or normalize_key(b_name).replace(" ", "-") or "general"
                 ext_ref = truncate_text(
                     f"jumbo:{idx}:{benefit_type}:{raw_val}:{slug_bank}:{valid_days_mask}", 160
@@ -207,6 +192,7 @@ class JumboPromosScraper(BaseScraper):
                         benefit_type=benefit_type,
                         percent_off=percent_off,
                         installments_count=installments_count,
+                        min_purchase_ars=min_purchase_ars,
                         cap_amount_ars=cap_amount_ars,
                         cap_period=cap_period,
                         channel=channel,

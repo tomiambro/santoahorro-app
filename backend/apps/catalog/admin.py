@@ -31,8 +31,16 @@ class ModerationQueueFilter(admin.SimpleListFilter):
 
 @admin.register(Chain)
 class ChainAdmin(admin.ModelAdmin):
-    list_display = ("id", "display_name", "is_full_basket_chain", "logo_key", "updated_at")
-    list_filter = ("is_full_basket_chain",)
+    list_display = (
+        "id",
+        "display_name",
+        "store_type",
+        "is_full_basket_chain",
+        "is_single_store",
+        "logo_key",
+        "updated_at",
+    )
+    list_filter = ("store_type", "is_full_basket_chain", "is_single_store")
     search_fields = ("id", "display_name")
     ordering = ("display_name",)
 
@@ -77,12 +85,13 @@ class StoreAdmin(GISModelAdmin):
 class DiscountAdmin(admin.ModelAdmin):
     list_display = (
         "benefit_summary",
-        "store",
+        "chain",
         "payment_method",
         "bank_issuer",
         "channel",
         "cap_amount_ars",
         "cap_period",
+        "min_purchase_ars",
         "valid_days_display",
         "source",
         "status",
@@ -98,20 +107,20 @@ class DiscountAdmin(admin.ModelAdmin):
         "channel",
         "payment_method",
         "bank_issuer",
-        "store__zona_amba",
-        "store__barrio",
+        "chain",
+        "chain__store_type",
+        "chain__is_single_store",
     )
     search_fields = (
-        "store__name",
-        "store__barrio",
-        "store__chain__display_name",
+        "chain__display_name",
+        "chain__id",
         "source_key",
         "external_ref",
         "conditions",
         "eligibility_note",
     )
-    list_select_related = ("store", "payment_method", "bank_issuer", "submitted_by")
-    autocomplete_fields = ("store", "submitted_by")
+    list_select_related = ("chain", "payment_method", "bank_issuer", "submitted_by")
+    autocomplete_fields = ("chain", "submitted_by")
     readonly_fields = ("id", "created_at", "updated_at")
     actions = ("approve_and_restore", "mark_expired", "reject_discounts")
 
@@ -120,7 +129,7 @@ class DiscountAdmin(admin.ModelAdmin):
             "Core Promo",
             {
                 "fields": (
-                    "store",
+                    "chain",
                     "payment_method",
                     "bank_issuer",
                     "channel",
@@ -141,6 +150,7 @@ class DiscountAdmin(admin.ModelAdmin):
                     "installments_count",
                     "cap_amount_ars",
                     "cap_period",
+                    "min_purchase_ars",
                     "unified_cap_group",
                     "is_stackable",
                 )

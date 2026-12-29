@@ -25,7 +25,7 @@ def test_discount_vote_constraints() -> None:
         location=Point(-58.538, -34.575, srid=4326),
     )
     discount = Discount.objects.create(
-        store=store,
+        chain=store.chain,
         payment_method=PaymentMethod.objects.get(id="mercado_pago"),
         percent_off=20,
         source=DiscountSource.VECINOS,

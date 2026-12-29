@@ -277,7 +277,7 @@ def test_farmacity_parser_extracts_sections_and_skips_noa() -> None:
       <h2>MERCADO PAGO</h2>
       <p>
         Miércoles 20% de descuento. Válido para pagos con Tarjeta de Crédito Mercado Pago.
-        Tope de reintegro $12.000 por mes. TIENDA ON LINE y SUCURSALES
+        Compra mínima $50.000. Tope de reintegro $12.000 por mes. TIENDA ON LINE y SUCURSALES
       </p>
     </body></html>
     """
@@ -295,7 +295,9 @@ def test_farmacity_parser_extracts_sections_and_skips_noa() -> None:
     assert galicia.percent_off == 25
     assert galicia.channel == "instore"
     assert galicia.cap_amount_ars == 15000
-    assert mp.payment_method_id == "mercado_pago"
+    assert mp.payment_method_id == "credito"
+    assert mp.bank_issuer_id == "mercado_pago"
+    assert mp.min_purchase_ars == 50000
     assert mp.channel == "both"
     assert mp.valid_days_mask == weekdays_to_mask(["wed"])
 
