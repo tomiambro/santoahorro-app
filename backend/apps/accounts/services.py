@@ -101,7 +101,6 @@ def upsert_google_user(identity: GoogleIdentity) -> tuple[User, bool]:
                 if by_email.google_sub and by_email.google_sub != identity.sub:
                     raise GoogleAuthError("This email is already linked to another Google account.")
                 user = by_email
-                user.google_sub = identity.sub
             else:
                 user = User(
                     username=f"g_{uuid.uuid4().hex[:16]}",

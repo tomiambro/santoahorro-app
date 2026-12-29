@@ -16,6 +16,9 @@ app.conf.task_queues = (
     Queue("analytics"),
 )
 app.conf.task_default_queue = "default"
+app.conf.task_routes = {
+    "apps.analytics.tasks.*": {"queue": "analytics"},
+}
 app.conf.timezone = "America/Argentina/Buenos_Aires"
 app.conf.enable_utc = True
 app.conf.task_acks_late = True

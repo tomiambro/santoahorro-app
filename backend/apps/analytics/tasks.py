@@ -5,7 +5,7 @@ from celery import shared_task
 logger = logging.getLogger(__name__)
 
 
-@shared_task(name="apps.analytics.tasks.record_auth_event", queue="analytics")
+@shared_task(name="apps.analytics.tasks.record_auth_event")
 def record_auth_event(event_type: str, user_id: str) -> dict[str, str]:
     """Buffer non-PII authentication lifecycle events for the Phase 1 telemetry pipeline.
 
