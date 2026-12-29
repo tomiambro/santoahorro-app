@@ -12,13 +12,19 @@ RUN pip install --no-cache-dir uv && python -m venv /opt/venv
 ENV PATH="/opt/venv/bin:${PATH}"
 
 COPY backend/pyproject.toml /build/pyproject.toml
+COPY scrapers/pyproject.toml /build/scrapers/pyproject.toml
+COPY scrapers/src /build/scrapers/src
 # Install dependencies only first for better Docker layer caching
 RUN mkdir -p /build/apps /build/config && \
-    uv pip install --python /opt/venv/bin/python -r /build/pyproject.toml
+    uv pip install --python /opt/venv/bin/python -r /build/pyproject.toml && \
+    uv pip install --python /opt/venv/bin/python /build/scrapers
 
 FROM builder AS builder-dev
+COPY scrapers/pyproject.toml /scrapers/pyproject.toml
+COPY scrapers/src /scrapers/src
 RUN uv pip install --python /opt/venv/bin/python \
-    "pytest>=8.3" "pytest-django>=4.9" "ruff>=0.8" "pip-audit>=2.7"
+    "pytest>=8.3" "pytest-django>=4.9" "ruff>=0.8" "pip-audit>=2.7" && \
+    uv pip install --python /opt/venv/bin/python -e /scrapers --no-deps
 
 FROM python:3.12-slim-trixie AS runtime-base
 
@@ -46,6 +52,7 @@ FROM runtime-base AS dev
 ENV RUFF_CACHE_DIR=/tmp/.ruff_cache
 
 COPY --from=builder-dev /opt/venv /opt/venv
+COPY --chown=appuser:appuser scrapers /scrapers
 COPY --chown=appuser:appuser backend /app
 
 RUN mkdir -p /app/staticfiles && chown -R appuser:appuser /app
