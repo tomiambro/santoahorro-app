@@ -102,6 +102,18 @@ class DiscountStatus(models.TextChoices):
     REJECTED = "rejected", "Rechazado"
 
 
+class ScrapeRunType(models.TextChoices):
+    PROMOS = "promos", "Promociones"
+    STORES = "stores", "Sucursales"
+
+
+class ScrapeRunStatus(models.TextChoices):
+    RUNNING = "running", "En ejecución"
+    SUCCESS = "success", "Exitoso"
+    PARTIAL = "partial", "Parcial"
+    FAILED = "failed", "Fallido"
+
+
 class WeekdayBit:
     """7-bit mask aligned with Python date.weekday() (Mon=0..Sun=6)."""
 

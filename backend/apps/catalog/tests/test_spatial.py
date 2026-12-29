@@ -7,7 +7,7 @@ from django.contrib.gis.measure import D
 from django.db import connection
 
 from apps.catalog.choices import BenefitType, DiscountSource, DiscountStatus, StoreType, ZonaAmba
-from apps.catalog.models import BankIssuer, Discount, PaymentMethod, Store
+from apps.catalog.models import BankIssuer, Chain, Discount, PaymentMethod, Store
 
 
 def _collect_plan_nodes(node: dict) -> list[dict]:
@@ -61,6 +61,18 @@ def test_explain_uses_gist_and_active_ranking_indexes() -> None:
     pm = PaymentMethod.objects.get(id="modo")
     banks = list(BankIssuer.objects.all()[:4])
 
+    chains = [
+        Chain(
+            id=f"amba-chain-{i}",
+            display_name=f"AMBA Chain {i}",
+            store_type=StoreType.SUPERMERCADO,
+            is_full_basket_chain=True,
+            is_single_store=True,
+        )
+        for i in range(300)
+    ]
+    Chain.objects.bulk_create(chains)
+
     stores = []
     for i in range(300):
         lon = -58.65 + (i % 30) * 0.012
@@ -69,6 +81,7 @@ def test_explain_uses_gist_and_active_ranking_indexes() -> None:
             Store(
                 name=f"AMBA Store {i}",
                 slug=f"amba-store-{i}",
+                chain_id=f"amba-chain-{i}",
                 store_type=StoreType.SUPERMERCADO,
                 is_full_basket=True,
                 address=f"Calle {i}",
@@ -78,13 +91,12 @@ def test_explain_uses_gist_and_active_ranking_indexes() -> None:
             )
         )
     Store.objects.bulk_create(stores)
-    created_stores = list(Store.objects.filter(slug__startswith="amba-store-"))
 
     discounts = []
     for i in range(1000):
         discounts.append(
             Discount(
-                store=created_stores[i % len(created_stores)],
+                chain_id=f"amba-chain-{i % len(chains)}",
                 payment_method=pm,
                 bank_issuer=banks[i % len(banks)],
                 benefit_type=BenefitType.CASHBACK,
@@ -95,7 +107,7 @@ def test_explain_uses_gist_and_active_ranking_indexes() -> None:
         )
     Discount.objects.bulk_create(discounts)
 
-    target_store_id = str(created_stores[0].id)
+    target_chain_id = chains[0].id
     with connection.cursor() as cursor:
         cursor.execute("ANALYZE catalog_store")
         cursor.execute("ANALYZE catalog_discount")
@@ -126,12 +138,12 @@ def test_explain_uses_gist_and_active_ranking_indexes() -> None:
             SELECT id, percent_off
             FROM catalog_discount
             WHERE status = 'active'
-              AND store_id = %s
+              AND chain_id = %s
               AND payment_method_id = 'modo'
             ORDER BY percent_off DESC
             LIMIT 10
             """,
-            [target_store_id],
+            [target_chain_id],
         )
         ranking_plan = cursor.fetchone()[0]
         if isinstance(ranking_plan, str):

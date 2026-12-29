@@ -27,14 +27,14 @@ def test_admin_store_gis_widget_and_moderation_actions() -> None:
     )
     pm = PaymentMethod.objects.get(id="efectivo")
     pending = Discount.objects.create(
-        store=store,
+        chain=store.chain,
         payment_method=pm,
         percent_off=15,
         source=DiscountSource.VECINOS,
         status=DiscountStatus.HIDDEN_PENDING_REVIEW,
     )
     active = Discount.objects.create(
-        store=store,
+        chain=store.chain,
         payment_method=pm,
         percent_off=10,
         source=DiscountSource.VECINOS,

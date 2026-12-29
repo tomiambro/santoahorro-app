@@ -19,6 +19,8 @@ from apps.catalog.choices import (
     DiscountSource,
     DiscountStatus,
     PromoChannel,
+    ScrapeRunStatus,
+    ScrapeRunType,
     StoreType,
     WeekdayBit,
     ZonaAmba,
@@ -29,10 +31,26 @@ ARGENTINA_TZ = ZoneInfo("America/Argentina/Buenos_Aires")
 
 
 class Chain(models.Model):
-    id = models.SlugField(primary_key=True, max_length=64)
-    display_name = models.CharField(max_length=120)
+    id = models.SlugField(primary_key=True, max_length=180)
+    display_name = models.CharField(max_length=160)
     logo_key = models.CharField(max_length=64, blank=True, default="")
-    is_full_basket_chain = models.BooleanField(default=True)
+    store_type = models.CharField(
+        max_length=24,
+        choices=StoreType.choices,
+        default=StoreType.SUPERMERCADO,
+        db_index=True,
+    )
+    is_full_basket_chain = models.BooleanField(default=True, db_index=True)
+    is_single_store = models.BooleanField(
+        default=False,
+        db_index=True,
+        help_text="True when auto-created as a 1:1 wrapper for an independent store.",
+    )
+    default_categories = ArrayField(
+        models.CharField(max_length=24, choices=CategorySlug.choices),
+        default=list,
+        blank=True,
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -42,14 +60,18 @@ class Chain(models.Model):
     def __str__(self) -> str:
         return self.display_name
 
+    def save(self, *args, **kwargs) -> None:
+        if not self.default_categories and self.store_type:
+            self.default_categories = list(STORE_TYPE_DEFAULT_CATEGORIES.get(self.store_type, []))
+        super().save(*args, **kwargs)
+
 
 class Store(TimeStampedModel):
     name = models.CharField(max_length=160)
     slug = models.SlugField(max_length=180, unique=True)
     chain = models.ForeignKey(
         Chain,
-        on_delete=models.SET_NULL,
-        null=True,
+        on_delete=models.CASCADE,
         blank=True,
         related_name="stores",
     )
@@ -121,6 +143,18 @@ class Store(TimeStampedModel):
             self.default_categories = list(STORE_TYPE_DEFAULT_CATEGORIES.get(self.store_type, []))
         if self._state.adding and not self.is_full_basket:
             self.is_full_basket = self.store_type in DEFAULT_FULL_BASKET_STORE_TYPES
+        if self.chain_id is None:
+            chain, _ = Chain.objects.get_or_create(
+                id=self.slug,
+                defaults={
+                    "display_name": self.name,
+                    "store_type": self.store_type,
+                    "is_full_basket_chain": self.is_full_basket,
+                    "default_categories": list(self.default_categories),
+                    "is_single_store": True,
+                },
+            )
+            self.chain = chain
         super().save(*args, **kwargs)
 
 
@@ -160,8 +194,8 @@ class BankIssuer(models.Model):
 
 
 class Discount(TimeStampedModel):
-    store = models.ForeignKey(
-        Store,
+    chain = models.ForeignKey(
+        Chain,
         on_delete=models.CASCADE,
         related_name="discounts",
     )
@@ -199,6 +233,7 @@ class Discount(TimeStampedModel):
         null=True,
         blank=True,
     )
+    min_purchase_ars = models.PositiveIntegerField(null=True, blank=True)
     unified_cap_group = models.CharField(max_length=80, blank=True, default="")
     channel = models.CharField(
         max_length=16,
@@ -216,7 +251,7 @@ class Discount(TimeStampedModel):
         models.CharField(max_length=24, choices=CategorySlug.choices),
         null=True,
         blank=True,
-        help_text="Null inherits the store's default_categories.",
+        help_text="Null inherits the chain's default_categories.",
     )
     excluded_categories = ArrayField(
         models.CharField(max_length=24, choices=CategorySlug.choices),
@@ -247,6 +282,8 @@ class Discount(TimeStampedModel):
         related_name="submitted_discounts",
     )
     external_ref = models.CharField(max_length=160, null=True, blank=True)
+    source_key = models.CharField(max_length=64, blank=True, default="", db_index=True)
+    missed_runs_count = models.PositiveSmallIntegerField(default=0)
     upvotes_count = models.PositiveIntegerField(default=0)
     downvotes_count = models.PositiveIntegerField(default=0)
     last_validated_at = models.DateTimeField(null=True, blank=True)
@@ -256,7 +293,7 @@ class Discount(TimeStampedModel):
         ordering = ("-percent_off", "-created_at")
         indexes = [
             Index(
-                fields=["store", "payment_method", "bank_issuer", "-percent_off"],
+                fields=["chain", "payment_method", "bank_issuer", "-percent_off"],
                 condition=Q(status=DiscountStatus.ACTIVE),
                 name="idx_discount_active_ranking",
             ),
@@ -268,6 +305,10 @@ class Discount(TimeStampedModel):
             Index(
                 fields=["status", "source"],
                 name="idx_discount_status_source",
+            ),
+            Index(
+                fields=["source_key", "status"],
+                name="idx_discount_source_key_status",
             ),
         ]
         constraints = [
@@ -289,6 +330,10 @@ class Discount(TimeStampedModel):
                 name="chk_discount_installments_range",
             ),
             CheckConstraint(
+                condition=Q(min_purchase_ars__isnull=True) | Q(min_purchase_ars__gte=1),
+                name="chk_discount_min_purchase_positive",
+            ),
+            CheckConstraint(
                 condition=(
                     Q(
                         benefit_type=BenefitType.INSTALLMENTS,
@@ -306,9 +351,9 @@ class Discount(TimeStampedModel):
                 name="chk_discount_valid_date_order",
             ),
             UniqueConstraint(
-                fields=["store", "external_ref"],
+                fields=["chain", "external_ref"],
                 condition=Q(external_ref__isnull=False) & ~Q(external_ref=""),
-                name="uniq_discount_store_external_ref",
+                name="uniq_discount_chain_external_ref",
             ),
         ]
 
@@ -319,7 +364,7 @@ class Discount(TimeStampedModel):
             else f"{self.percent_off}%"
         )
         bank = f" {self.bank_issuer_id}" if self.bank_issuer_id else ""
-        return f"{headline} {self.payment_method_id}{bank} @ {self.store.name}"
+        return f"{headline} {self.payment_method_id}{bank} @ {self.chain.display_name}"
 
     def save(self, *args, **kwargs) -> None:
         if self.external_ref == "":
@@ -344,7 +389,7 @@ class Discount(TimeStampedModel):
         base = (
             set(self.applicable_categories)
             if self.applicable_categories is not None
-            else set(self.store.default_categories)
+            else set(self.chain.default_categories)
         )
         return base - set(self.excluded_categories or ())
 
@@ -362,3 +407,37 @@ class Discount(TimeStampedModel):
         if self.valid_until and local_date > self.valid_until:
             return False
         return bool(self.valid_days_mask & (1 << local_date.weekday()))
+
+
+class ScrapeRun(TimeStampedModel):
+    """Observability record for each Oficial store-seeder or promo-scraper execution."""
+
+    source_key = models.CharField(max_length=64, db_index=True)
+    run_type = models.CharField(
+        max_length=16,
+        choices=ScrapeRunType.choices,
+        default=ScrapeRunType.PROMOS,
+    )
+    started_at = models.DateTimeField(default=timezone.now, db_index=True)
+    finished_at = models.DateTimeField(null=True, blank=True)
+    status = models.CharField(
+        max_length=16,
+        choices=ScrapeRunStatus.choices,
+        default=ScrapeRunStatus.RUNNING,
+        db_index=True,
+    )
+    fetched_count = models.PositiveIntegerField(default=0)
+    created_count = models.PositiveIntegerField(default=0)
+    updated_count = models.PositiveIntegerField(default=0)
+    expired_count = models.PositiveIntegerField(default=0)
+    skipped_count = models.PositiveIntegerField(default=0)
+    error_summary = models.TextField(blank=True, default="")
+
+    class Meta:
+        ordering = ("-started_at",)
+        indexes = [
+            Index(fields=["source_key", "-started_at"], name="idx_scraperun_source_started"),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.source_key} ({self.status}) @ {self.started_at:%Y-%m-%d %H:%M}"
