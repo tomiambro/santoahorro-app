@@ -35,6 +35,11 @@ class AmbaBarrioOut(Schema):
     lng: float
 
 
+class PaymentOptionsResponse(Schema):
+    payment_methods: list[PaymentMethodOut]
+    bank_issuers: list[BankIssuerOut]
+
+
 class CatalogMetaResponse(Schema):
     payment_methods: list[PaymentMethodOut]
     bank_issuers: list[BankIssuerOut]

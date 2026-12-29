@@ -290,7 +290,7 @@ def _serialize_today_deal(
     }
 
 
-def query_catalog_meta() -> dict[str, Any]:
+def query_payment_options() -> dict[str, Any]:
     payment_methods = list(
         PaymentMethod.objects.order_by("sort_order", "display_name").values(
             "id", "display_name", "accent_hex", "icon_key", "sort_order"
@@ -299,6 +299,14 @@ def query_catalog_meta() -> dict[str, Any]:
     bank_issuers = list(
         BankIssuer.objects.order_by("display_name").values("id", "display_name", "short_name")
     )
+    return {
+        "payment_methods": payment_methods,
+        "bank_issuers": bank_issuers,
+    }
+
+
+def query_catalog_meta() -> dict[str, Any]:
+    options = query_payment_options()
     categories = [{"slug": slug, "label": label} for slug, label in _CATEGORY_ORDER]
     barrios = [
         {
@@ -311,8 +319,7 @@ def query_catalog_meta() -> dict[str, Any]:
         for b in AMBA_BARRIOS
     ]
     return {
-        "payment_methods": payment_methods,
-        "bank_issuers": bank_issuers,
+        **options,
         "categories": categories,
         "barrios": barrios,
     }

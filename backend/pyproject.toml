@@ -13,6 +13,7 @@ dependencies = [
     "django-cors-headers>=4.6",
     "whitenoise>=6.8",
     "gunicorn>=23.0",
+    "google-auth[requests]>=2.35",
 ]
 
 [project.optional-dependencies]

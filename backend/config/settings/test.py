@@ -5,6 +5,7 @@ DEBUG = False
 ENABLE_API_DOCS = True
 SECRET_KEY = "test-secret-key-not-for-production-use-only-pytest"
 ALLOWED_HOSTS = ["localhost", "127.0.0.1", "testserver"]
+GOOGLE_OAUTH_CLIENT_ID = "test-google-client-id.apps.googleusercontent.com"
 
 MIDDLEWARE = [m for m in MIDDLEWARE if m != "whitenoise.middleware.WhiteNoiseMiddleware"]
 STORAGES = {

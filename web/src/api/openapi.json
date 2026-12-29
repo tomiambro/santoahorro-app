@@ -144,6 +144,19 @@
         "title": "CategoryWinnerItem",
         "type": "object"
       },
+      "CsrfTokenResponse": {
+        "properties": {
+          "csrf_token": {
+            "title": "Csrf Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "csrf_token"
+        ],
+        "title": "CsrfTokenResponse",
+        "type": "object"
+      },
       "ErrorResponse": {
         "properties": {
           "detail": {
@@ -155,6 +168,64 @@
           "detail"
         ],
         "title": "ErrorResponse",
+        "type": "object"
+      },
+      "GoogleAuthRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "credential": {
+            "maxLength": 8192,
+            "minLength": 10,
+            "title": "Credential",
+            "type": "string"
+          },
+          "nonce": {
+            "anyOf": [
+              {
+                "maxLength": 256,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nonce"
+          }
+        },
+        "required": [
+          "credential"
+        ],
+        "title": "GoogleAuthRequest",
+        "type": "object"
+      },
+      "GoogleAuthResponse": {
+        "properties": {
+          "authenticated": {
+            "title": "Authenticated",
+            "type": "boolean"
+          },
+          "created": {
+            "title": "Created",
+            "type": "boolean"
+          },
+          "payment_preferences": {
+            "items": {
+              "$ref": "#/components/schemas/PaymentPreferenceOut"
+            },
+            "title": "Payment Preferences",
+            "type": "array"
+          },
+          "user": {
+            "$ref": "#/components/schemas/UserProfileOut"
+          }
+        },
+        "required": [
+          "authenticated",
+          "created",
+          "user",
+          "payment_preferences"
+        ],
+        "title": "GoogleAuthResponse",
         "type": "object"
       },
       "HealthResponse": {
@@ -190,6 +261,19 @@
           "cache"
         ],
         "title": "HealthResponse",
+        "type": "object"
+      },
+      "LogoutResponse": {
+        "properties": {
+          "authenticated": {
+            "title": "Authenticated",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "authenticated"
+        ],
+        "title": "LogoutResponse",
         "type": "object"
       },
       "MapDealsResponse": {
@@ -407,6 +491,38 @@
         "title": "MapStorePin",
         "type": "object"
       },
+      "MeResponse": {
+        "properties": {
+          "authenticated": {
+            "title": "Authenticated",
+            "type": "boolean"
+          },
+          "payment_preferences": {
+            "items": {
+              "$ref": "#/components/schemas/PaymentPreferenceOut"
+            },
+            "title": "Payment Preferences",
+            "type": "array"
+          },
+          "user": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UserProfileOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "authenticated",
+          "user",
+          "payment_preferences"
+        ],
+        "title": "MeResponse",
+        "type": "object"
+      },
       "MetaResponse": {
         "properties": {
           "service": {
@@ -527,6 +643,153 @@
           "sort_order"
         ],
         "title": "PaymentMethodOut",
+        "type": "object"
+      },
+      "PaymentOptionsResponse": {
+        "properties": {
+          "bank_issuers": {
+            "items": {
+              "$ref": "#/components/schemas/BankIssuerOut"
+            },
+            "title": "Bank Issuers",
+            "type": "array"
+          },
+          "payment_methods": {
+            "items": {
+              "$ref": "#/components/schemas/PaymentMethodOut"
+            },
+            "title": "Payment Methods",
+            "type": "array"
+          }
+        },
+        "required": [
+          "payment_methods",
+          "bank_issuers"
+        ],
+        "title": "PaymentOptionsResponse",
+        "type": "object"
+      },
+      "PaymentPreferenceInput": {
+        "additionalProperties": false,
+        "properties": {
+          "bank_issuer_id": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bank Issuer Id"
+          },
+          "payment_method_id": {
+            "maxLength": 32,
+            "minLength": 1,
+            "title": "Payment Method Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "payment_method_id"
+        ],
+        "title": "PaymentPreferenceInput",
+        "type": "object"
+      },
+      "PaymentPreferenceOut": {
+        "properties": {
+          "accent_hex": {
+            "title": "Accent Hex",
+            "type": "string"
+          },
+          "bank_issuer_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bank Issuer Id"
+          },
+          "bank_issuer_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bank Issuer Name"
+          },
+          "bank_issuer_short_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bank Issuer Short Name"
+          },
+          "icon_key": {
+            "title": "Icon Key",
+            "type": "string"
+          },
+          "payment_method_id": {
+            "title": "Payment Method Id",
+            "type": "string"
+          },
+          "payment_method_name": {
+            "title": "Payment Method Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "payment_method_id",
+          "payment_method_name",
+          "accent_hex",
+          "icon_key",
+          "bank_issuer_id",
+          "bank_issuer_name",
+          "bank_issuer_short_name"
+        ],
+        "title": "PaymentPreferenceOut",
+        "type": "object"
+      },
+      "PaymentPreferencesResponse": {
+        "properties": {
+          "payment_preferences": {
+            "items": {
+              "$ref": "#/components/schemas/PaymentPreferenceOut"
+            },
+            "title": "Payment Preferences",
+            "type": "array"
+          }
+        },
+        "required": [
+          "payment_preferences"
+        ],
+        "title": "PaymentPreferencesResponse",
+        "type": "object"
+      },
+      "PaymentPreferencesWriteRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "preferences": {
+            "items": {
+              "$ref": "#/components/schemas/PaymentPreferenceInput"
+            },
+            "maxItems": 50,
+            "title": "Preferences",
+            "type": "array"
+          }
+        },
+        "title": "PaymentPreferencesWriteRequest",
         "type": "object"
       },
       "StoreDetailResponse": {
@@ -1191,6 +1454,52 @@
         ],
         "title": "TodayDealsResponse",
         "type": "object"
+      },
+      "UserProfileOut": {
+        "properties": {
+          "avatar_url": {
+            "title": "Avatar Url",
+            "type": "string"
+          },
+          "display_name": {
+            "title": "Display Name",
+            "type": "string"
+          },
+          "email": {
+            "title": "Email",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "is_trusted_contributor": {
+            "title": "Is Trusted Contributor",
+            "type": "boolean"
+          },
+          "role": {
+            "title": "Role",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "email",
+          "display_name",
+          "avatar_url",
+          "role",
+          "is_trusted_contributor"
+        ],
+        "title": "UserProfileOut",
+        "type": "object"
+      }
+    },
+    "securitySchemes": {
+      "ActiveSessionAuth": {
+        "in": "cookie",
+        "name": "sessionid",
+        "type": "apiKey"
       }
     }
   },
@@ -1201,6 +1510,140 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/auth/csrf": {
+      "get": {
+        "description": "Explicit opt-in endpoint to ensure a CSRF cookie/token is available for SPA mutations.",
+        "operationId": "apps_accounts_api_auth_csrf",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CsrfTokenResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Auth Csrf",
+        "tags": [
+          "accounts"
+        ]
+      }
+    },
+    "/api/auth/google": {
+      "post": {
+        "description": "Verify a Google ID token, upsert User, and issue an HttpOnly Valkey session cookie.",
+        "operationId": "apps_accounts_api_auth_google",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GoogleAuthRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoogleAuthResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Auth Google",
+        "tags": [
+          "accounts"
+        ]
+      }
+    },
+    "/api/auth/logout": {
+      "post": {
+        "description": "Flush the Valkey session immediately and clear the session cookie.",
+        "operationId": "apps_accounts_api_auth_logout",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LogoutResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          }
+        },
+        "security": [
+          {
+            "ActiveSessionAuth": []
+          }
+        ],
+        "summary": "Auth Logout",
+        "tags": [
+          "accounts"
+        ]
+      }
+    },
     "/api/catalog/meta": {
       "get": {
         "operationId": "apps_catalog_api_catalog_meta",
@@ -1218,6 +1661,28 @@
           }
         },
         "summary": "Catalog Meta",
+        "tags": [
+          "catalog"
+        ]
+      }
+    },
+    "/api/catalog/payment-options": {
+      "get": {
+        "operationId": "apps_catalog_api_catalog_payment_options",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentOptionsResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Catalog Payment Options",
         "tags": [
           "catalog"
         ]
@@ -1630,6 +2095,145 @@
         "summary": "Healthcheck",
         "tags": [
           "core"
+        ]
+      }
+    },
+    "/api/me": {
+      "get": {
+        "description": "Anonymous-safe profile endpoint: never sets a session cookie for anonymous callers.",
+        "operationId": "apps_accounts_api_get_me",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Get Me",
+        "tags": [
+          "accounts"
+        ]
+      }
+    },
+    "/api/me/payment-preferences": {
+      "put": {
+        "description": "Atomically replace the authenticated user's saved 2-level payment preferences.",
+        "operationId": "apps_accounts_api_put_payment_preferences",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PaymentPreferencesWriteRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentPreferencesResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "ActiveSessionAuth": []
+          }
+        ],
+        "summary": "Put Payment Preferences",
+        "tags": [
+          "accounts"
+        ]
+      }
+    },
+    "/api/me/payment-preferences/merge": {
+      "post": {
+        "description": "Merge anonymous localStorage payment preferences into the user's saved server set.",
+        "operationId": "apps_accounts_api_merge_payment_preferences",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PaymentPreferencesWriteRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentPreferencesResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "ActiveSessionAuth": []
+          }
+        ],
+        "summary": "Merge Payment Preferences",
+        "tags": [
+          "accounts"
         ]
       }
     },
