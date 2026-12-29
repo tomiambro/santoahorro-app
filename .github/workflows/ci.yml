@@ -73,6 +73,9 @@ jobs:
       - name: Run pytest against PostGIS & Valkey
         run: .venv/bin/pytest
 
+      - name: Check OpenAPI schema drift
+        run: .venv/bin/python manage.py export_openapi --check ../web/src/api/openapi.json
+
       - name: Django system check (prod settings)
         env:
           DJANGO_SETTINGS_MODULE: config.settings.prod
