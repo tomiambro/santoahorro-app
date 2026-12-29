@@ -1,0 +1,1821 @@
+{
+  "components": {
+    "schemas": {
+      "AmbaBarrioOut": {
+        "properties": {
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "lat": {
+            "title": "Lat",
+            "type": "number"
+          },
+          "lng": {
+            "title": "Lng",
+            "type": "number"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          },
+          "zona_amba": {
+            "title": "Zona Amba",
+            "type": "string"
+          }
+        },
+        "required": [
+          "slug",
+          "label",
+          "zona_amba",
+          "lat",
+          "lng"
+        ],
+        "title": "AmbaBarrioOut",
+        "type": "object"
+      },
+      "BankIssuerOut": {
+        "properties": {
+          "display_name": {
+            "title": "Display Name",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "short_name": {
+            "title": "Short Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "display_name",
+          "short_name"
+        ],
+        "title": "BankIssuerOut",
+        "type": "object"
+      },
+      "CatalogMetaResponse": {
+        "properties": {
+          "bank_issuers": {
+            "items": {
+              "$ref": "#/components/schemas/BankIssuerOut"
+            },
+            "title": "Bank Issuers",
+            "type": "array"
+          },
+          "barrios": {
+            "items": {
+              "$ref": "#/components/schemas/AmbaBarrioOut"
+            },
+            "title": "Barrios",
+            "type": "array"
+          },
+          "categories": {
+            "items": {
+              "$ref": "#/components/schemas/CategoryOut"
+            },
+            "title": "Categories",
+            "type": "array"
+          },
+          "payment_methods": {
+            "items": {
+              "$ref": "#/components/schemas/PaymentMethodOut"
+            },
+            "title": "Payment Methods",
+            "type": "array"
+          }
+        },
+        "required": [
+          "payment_methods",
+          "bank_issuers",
+          "categories",
+          "barrios"
+        ],
+        "title": "CatalogMetaResponse",
+        "type": "object"
+      },
+      "CategoryOut": {
+        "properties": {
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          }
+        },
+        "required": [
+          "slug",
+          "label"
+        ],
+        "title": "CategoryOut",
+        "type": "object"
+      },
+      "CategoryWinnerItem": {
+        "properties": {
+          "category": {
+            "title": "Category",
+            "type": "string"
+          },
+          "category_label": {
+            "title": "Category Label",
+            "type": "string"
+          },
+          "deal": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TodayDealItem"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "category",
+          "category_label",
+          "deal"
+        ],
+        "title": "CategoryWinnerItem",
+        "type": "object"
+      },
+      "ErrorResponse": {
+        "properties": {
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          }
+        },
+        "required": [
+          "detail"
+        ],
+        "title": "ErrorResponse",
+        "type": "object"
+      },
+      "HealthResponse": {
+        "properties": {
+          "cache": {
+            "title": "Cache",
+            "type": "string"
+          },
+          "db": {
+            "title": "Db",
+            "type": "string"
+          },
+          "postgis": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Postgis"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "db",
+          "postgis",
+          "cache"
+        ],
+        "title": "HealthResponse",
+        "type": "object"
+      },
+      "MapDealsResponse": {
+        "properties": {
+          "day": {
+            "title": "Day",
+            "type": "integer"
+          },
+          "effective_date": {
+            "format": "date",
+            "title": "Effective Date",
+            "type": "string"
+          },
+          "pins": {
+            "items": {
+              "$ref": "#/components/schemas/MapStorePin"
+            },
+            "title": "Pins",
+            "type": "array"
+          },
+          "total_count": {
+            "title": "Total Count",
+            "type": "integer"
+          },
+          "truncated": {
+            "title": "Truncated",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "day",
+          "effective_date",
+          "total_count",
+          "truncated",
+          "pins"
+        ],
+        "title": "MapDealsResponse",
+        "type": "object"
+      },
+      "MapStorePin": {
+        "properties": {
+          "accent_hex": {
+            "title": "Accent Hex",
+            "type": "string"
+          },
+          "bank_issuer_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bank Issuer Id"
+          },
+          "bank_issuer_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bank Issuer Name"
+          },
+          "barrio": {
+            "title": "Barrio",
+            "type": "string"
+          },
+          "benefit_type": {
+            "title": "Benefit Type",
+            "type": "string"
+          },
+          "cap_amount_ars": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cap Amount Ars"
+          },
+          "cap_period": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cap Period"
+          },
+          "chain_id": {
+            "title": "Chain Id",
+            "type": "string"
+          },
+          "chain_name": {
+            "title": "Chain Name",
+            "type": "string"
+          },
+          "extra_discounts_count": {
+            "title": "Extra Discounts Count",
+            "type": "integer"
+          },
+          "installments_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Installments Count"
+          },
+          "is_full_basket": {
+            "title": "Is Full Basket",
+            "type": "boolean"
+          },
+          "lat": {
+            "title": "Lat",
+            "type": "number"
+          },
+          "lng": {
+            "title": "Lng",
+            "type": "number"
+          },
+          "min_purchase_ars": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min Purchase Ars"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "payment_method_id": {
+            "title": "Payment Method Id",
+            "type": "string"
+          },
+          "payment_method_name": {
+            "title": "Payment Method Name",
+            "type": "string"
+          },
+          "percent_off": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Percent Off"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "store_format": {
+            "title": "Store Format",
+            "type": "string"
+          },
+          "store_id": {
+            "format": "uuid",
+            "title": "Store Id",
+            "type": "string"
+          },
+          "store_type": {
+            "title": "Store Type",
+            "type": "string"
+          },
+          "zona_amba": {
+            "title": "Zona Amba",
+            "type": "string"
+          }
+        },
+        "required": [
+          "store_id",
+          "chain_id",
+          "name",
+          "chain_name",
+          "store_type",
+          "store_format",
+          "is_full_basket",
+          "barrio",
+          "zona_amba",
+          "lat",
+          "lng",
+          "benefit_type",
+          "percent_off",
+          "installments_count",
+          "min_purchase_ars",
+          "payment_method_id",
+          "payment_method_name",
+          "bank_issuer_id",
+          "bank_issuer_name",
+          "accent_hex",
+          "cap_amount_ars",
+          "cap_period",
+          "source",
+          "extra_discounts_count"
+        ],
+        "title": "MapStorePin",
+        "type": "object"
+      },
+      "MetaResponse": {
+        "properties": {
+          "service": {
+            "title": "Service",
+            "type": "string"
+          },
+          "timezone": {
+            "title": "Timezone",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "service",
+          "version",
+          "timezone"
+        ],
+        "title": "MetaResponse",
+        "type": "object"
+      },
+      "NearbyBranchItem": {
+        "properties": {
+          "address": {
+            "title": "Address",
+            "type": "string"
+          },
+          "barrio": {
+            "title": "Barrio",
+            "type": "string"
+          },
+          "directions_url": {
+            "title": "Directions Url",
+            "type": "string"
+          },
+          "distance_m": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Distance M"
+          },
+          "lat": {
+            "title": "Lat",
+            "type": "number"
+          },
+          "lng": {
+            "title": "Lng",
+            "type": "number"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "store_format": {
+            "title": "Store Format",
+            "type": "string"
+          },
+          "store_id": {
+            "format": "uuid",
+            "title": "Store Id",
+            "type": "string"
+          },
+          "zona_amba": {
+            "title": "Zona Amba",
+            "type": "string"
+          }
+        },
+        "required": [
+          "store_id",
+          "name",
+          "store_format",
+          "address",
+          "barrio",
+          "zona_amba",
+          "lat",
+          "lng",
+          "distance_m",
+          "directions_url"
+        ],
+        "title": "NearbyBranchItem",
+        "type": "object"
+      },
+      "PaymentMethodOut": {
+        "properties": {
+          "accent_hex": {
+            "title": "Accent Hex",
+            "type": "string"
+          },
+          "display_name": {
+            "title": "Display Name",
+            "type": "string"
+          },
+          "icon_key": {
+            "title": "Icon Key",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "sort_order": {
+            "title": "Sort Order",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "display_name",
+          "accent_hex",
+          "icon_key",
+          "sort_order"
+        ],
+        "title": "PaymentMethodOut",
+        "type": "object"
+      },
+      "StoreDetailResponse": {
+        "properties": {
+          "address": {
+            "title": "Address",
+            "type": "string"
+          },
+          "barrio": {
+            "title": "Barrio",
+            "type": "string"
+          },
+          "chain_id": {
+            "title": "Chain Id",
+            "type": "string"
+          },
+          "chain_name": {
+            "title": "Chain Name",
+            "type": "string"
+          },
+          "directions_url": {
+            "title": "Directions Url",
+            "type": "string"
+          },
+          "discounts": {
+            "items": {
+              "$ref": "#/components/schemas/StoreDiscountDetail"
+            },
+            "title": "Discounts",
+            "type": "array"
+          },
+          "distance_m": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Distance M"
+          },
+          "google_maps_url": {
+            "title": "Google Maps Url",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "is_full_basket": {
+            "title": "Is Full Basket",
+            "type": "boolean"
+          },
+          "is_single_store": {
+            "title": "Is Single Store",
+            "type": "boolean"
+          },
+          "lat": {
+            "title": "Lat",
+            "type": "number"
+          },
+          "lng": {
+            "title": "Lng",
+            "type": "number"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "nearby_branches": {
+            "items": {
+              "$ref": "#/components/schemas/NearbyBranchItem"
+            },
+            "title": "Nearby Branches",
+            "type": "array"
+          },
+          "store_format": {
+            "title": "Store Format",
+            "type": "string"
+          },
+          "store_type": {
+            "title": "Store Type",
+            "type": "string"
+          },
+          "zona_amba": {
+            "title": "Zona Amba",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "chain_id",
+          "chain_name",
+          "is_single_store",
+          "name",
+          "store_type",
+          "store_format",
+          "is_full_basket",
+          "address",
+          "barrio",
+          "zona_amba",
+          "lat",
+          "lng",
+          "google_maps_url",
+          "directions_url",
+          "distance_m",
+          "discounts",
+          "nearby_branches"
+        ],
+        "title": "StoreDetailResponse",
+        "type": "object"
+      },
+      "StoreDiscountDetail": {
+        "properties": {
+          "accent_hex": {
+            "title": "Accent Hex",
+            "type": "string"
+          },
+          "applicable_categories": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Applicable Categories"
+          },
+          "bank_issuer_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bank Issuer Id"
+          },
+          "bank_issuer_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bank Issuer Name"
+          },
+          "benefit_type": {
+            "title": "Benefit Type",
+            "type": "string"
+          },
+          "cap_amount_ars": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cap Amount Ars"
+          },
+          "cap_period": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cap Period"
+          },
+          "card_scope": {
+            "title": "Card Scope",
+            "type": "string"
+          },
+          "channel": {
+            "title": "Channel",
+            "type": "string"
+          },
+          "conditions": {
+            "title": "Conditions",
+            "type": "string"
+          },
+          "downvotes_count": {
+            "title": "Downvotes Count",
+            "type": "integer"
+          },
+          "eligibility_note": {
+            "title": "Eligibility Note",
+            "type": "string"
+          },
+          "excluded_categories": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Excluded Categories",
+            "type": "array"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "installments_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Installments Count"
+          },
+          "is_stackable": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Is Stackable"
+          },
+          "is_valid_today": {
+            "title": "Is Valid Today",
+            "type": "boolean"
+          },
+          "last_validated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Validated At"
+          },
+          "min_purchase_ars": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min Purchase Ars"
+          },
+          "payment_method_id": {
+            "title": "Payment Method Id",
+            "type": "string"
+          },
+          "payment_method_name": {
+            "title": "Payment Method Name",
+            "type": "string"
+          },
+          "percent_off": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Percent Off"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "unified_cap_group": {
+            "title": "Unified Cap Group",
+            "type": "string"
+          },
+          "upvotes_count": {
+            "title": "Upvotes Count",
+            "type": "integer"
+          },
+          "valid_days_label": {
+            "title": "Valid Days Label",
+            "type": "string"
+          },
+          "valid_days_mask": {
+            "title": "Valid Days Mask",
+            "type": "integer"
+          },
+          "valid_from": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Valid From"
+          },
+          "valid_until": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Valid Until"
+          },
+          "viewer_vote": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Viewer Vote"
+          }
+        },
+        "required": [
+          "id",
+          "benefit_type",
+          "percent_off",
+          "installments_count",
+          "min_purchase_ars",
+          "payment_method_id",
+          "payment_method_name",
+          "bank_issuer_id",
+          "bank_issuer_name",
+          "accent_hex",
+          "cap_amount_ars",
+          "cap_period",
+          "unified_cap_group",
+          "channel",
+          "valid_days_mask",
+          "valid_days_label",
+          "valid_from",
+          "valid_until",
+          "is_valid_today",
+          "applicable_categories",
+          "excluded_categories",
+          "is_stackable",
+          "card_scope",
+          "eligibility_note",
+          "conditions",
+          "source",
+          "upvotes_count",
+          "downvotes_count",
+          "last_validated_at",
+          "viewer_vote"
+        ],
+        "title": "StoreDiscountDetail",
+        "type": "object"
+      },
+      "TodayDealItem": {
+        "properties": {
+          "accent_hex": {
+            "title": "Accent Hex",
+            "type": "string"
+          },
+          "bank_issuer_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bank Issuer Id"
+          },
+          "bank_issuer_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bank Issuer Name"
+          },
+          "barrio": {
+            "title": "Barrio",
+            "type": "string"
+          },
+          "benefit_type": {
+            "title": "Benefit Type",
+            "type": "string"
+          },
+          "branch_name": {
+            "title": "Branch Name",
+            "type": "string"
+          },
+          "branches_nearby_count": {
+            "title": "Branches Nearby Count",
+            "type": "integer"
+          },
+          "cap_amount_ars": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cap Amount Ars"
+          },
+          "cap_period": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cap Period"
+          },
+          "chain_id": {
+            "title": "Chain Id",
+            "type": "string"
+          },
+          "chain_name": {
+            "title": "Chain Name",
+            "type": "string"
+          },
+          "channel": {
+            "title": "Channel",
+            "type": "string"
+          },
+          "directions_url": {
+            "title": "Directions Url",
+            "type": "string"
+          },
+          "discount_id": {
+            "format": "uuid",
+            "title": "Discount Id",
+            "type": "string"
+          },
+          "distance_m": {
+            "title": "Distance M",
+            "type": "integer"
+          },
+          "extra_discounts_count": {
+            "title": "Extra Discounts Count",
+            "type": "integer"
+          },
+          "installments_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Installments Count"
+          },
+          "is_full_basket": {
+            "title": "Is Full Basket",
+            "type": "boolean"
+          },
+          "lat": {
+            "title": "Lat",
+            "type": "number"
+          },
+          "lng": {
+            "title": "Lng",
+            "type": "number"
+          },
+          "min_purchase_ars": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min Purchase Ars"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "payment_method_id": {
+            "title": "Payment Method Id",
+            "type": "string"
+          },
+          "payment_method_name": {
+            "title": "Payment Method Name",
+            "type": "string"
+          },
+          "percent_off": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Percent Off"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "store_format": {
+            "title": "Store Format",
+            "type": "string"
+          },
+          "store_id": {
+            "format": "uuid",
+            "title": "Store Id",
+            "type": "string"
+          },
+          "store_type": {
+            "title": "Store Type",
+            "type": "string"
+          },
+          "zona_amba": {
+            "title": "Zona Amba",
+            "type": "string"
+          }
+        },
+        "required": [
+          "discount_id",
+          "store_id",
+          "chain_id",
+          "name",
+          "chain_name",
+          "branch_name",
+          "store_type",
+          "store_format",
+          "is_full_basket",
+          "barrio",
+          "zona_amba",
+          "lat",
+          "lng",
+          "directions_url",
+          "benefit_type",
+          "percent_off",
+          "installments_count",
+          "min_purchase_ars",
+          "payment_method_id",
+          "payment_method_name",
+          "bank_issuer_id",
+          "bank_issuer_name",
+          "accent_hex",
+          "cap_amount_ars",
+          "cap_period",
+          "channel",
+          "distance_m",
+          "source",
+          "extra_discounts_count",
+          "branches_nearby_count"
+        ],
+        "title": "TodayDealItem",
+        "type": "object"
+      },
+      "TodayDealsResponse": {
+        "properties": {
+          "barrio": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Barrio"
+          },
+          "category_winners": {
+            "items": {
+              "$ref": "#/components/schemas/CategoryWinnerItem"
+            },
+            "title": "Category Winners",
+            "type": "array"
+          },
+          "day": {
+            "title": "Day",
+            "type": "integer"
+          },
+          "effective_date": {
+            "format": "date",
+            "title": "Effective Date",
+            "type": "string"
+          },
+          "lat": {
+            "title": "Lat",
+            "type": "number"
+          },
+          "limit": {
+            "title": "Limit",
+            "type": "integer"
+          },
+          "lng": {
+            "title": "Lng",
+            "type": "number"
+          },
+          "one_stop_best": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TodayDealItem"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "radius_m": {
+            "title": "Radius M",
+            "type": "integer"
+          },
+          "top_deals": {
+            "items": {
+              "$ref": "#/components/schemas/TodayDealItem"
+            },
+            "title": "Top Deals",
+            "type": "array"
+          },
+          "total_count": {
+            "title": "Total Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "lat",
+          "lng",
+          "barrio",
+          "radius_m",
+          "day",
+          "effective_date",
+          "total_count",
+          "limit",
+          "top_deals",
+          "category_winners",
+          "one_stop_best"
+        ],
+        "title": "TodayDealsResponse",
+        "type": "object"
+      }
+    }
+  },
+  "info": {
+    "description": "",
+    "title": "santoahorro.ar API",
+    "version": "0.1.0"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/api/catalog/meta": {
+      "get": {
+        "operationId": "apps_catalog_api_catalog_meta",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatalogMetaResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Catalog Meta",
+        "tags": [
+          "catalog"
+        ]
+      }
+    },
+    "/api/deals/map": {
+      "get": {
+        "operationId": "apps_catalog_api_deals_map",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "bbox",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Bbox"
+            }
+          },
+          {
+            "in": "query",
+            "name": "lat",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Lat"
+            }
+          },
+          {
+            "in": "query",
+            "name": "lng",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Lng"
+            }
+          },
+          {
+            "in": "query",
+            "name": "radius_m",
+            "required": false,
+            "schema": {
+              "default": 2500,
+              "maximum": 10000,
+              "minimum": 100,
+              "title": "Radius M",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "day",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 6,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Day"
+            }
+          },
+          {
+            "in": "query",
+            "name": "methods",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Methods"
+            }
+          },
+          {
+            "in": "query",
+            "name": "pairs",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Pairs"
+            }
+          },
+          {
+            "in": "query",
+            "name": "channel",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Channel"
+            }
+          },
+          {
+            "in": "query",
+            "name": "categories",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Categories"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "maximum": 500,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MapDealsResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        },
+        "summary": "Deals Map",
+        "tags": [
+          "catalog"
+        ]
+      }
+    },
+    "/api/deals/today": {
+      "get": {
+        "operationId": "apps_catalog_api_deals_today",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "lat",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Lat"
+            }
+          },
+          {
+            "in": "query",
+            "name": "lng",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Lng"
+            }
+          },
+          {
+            "in": "query",
+            "name": "barrio",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Barrio"
+            }
+          },
+          {
+            "in": "query",
+            "name": "radius_m",
+            "required": false,
+            "schema": {
+              "default": 2500,
+              "maximum": 10000,
+              "minimum": 100,
+              "title": "Radius M",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "day",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 6,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Day"
+            }
+          },
+          {
+            "in": "query",
+            "name": "methods",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Methods"
+            }
+          },
+          {
+            "in": "query",
+            "name": "pairs",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Pairs"
+            }
+          },
+          {
+            "in": "query",
+            "name": "channel",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Channel"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 6,
+              "maximum": 50,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TodayDealsResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        },
+        "summary": "Deals Today",
+        "tags": [
+          "catalog"
+        ]
+      }
+    },
+    "/api/health": {
+      "get": {
+        "operationId": "apps_core_api_healthcheck",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Healthcheck",
+        "tags": [
+          "core"
+        ]
+      }
+    },
+    "/api/meta": {
+      "get": {
+        "operationId": "apps_core_api_service_meta",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MetaResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Service Meta",
+        "tags": [
+          "core"
+        ]
+      }
+    },
+    "/api/stores/{store_id}": {
+      "get": {
+        "operationId": "apps_catalog_api_store_detail",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "store_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Store Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "lat",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Lat"
+            }
+          },
+          {
+            "in": "query",
+            "name": "lng",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Lng"
+            }
+          },
+          {
+            "in": "query",
+            "name": "day",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 6,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Day"
+            }
+          },
+          {
+            "in": "query",
+            "name": "methods",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Methods"
+            }
+          },
+          {
+            "in": "query",
+            "name": "pairs",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Pairs"
+            }
+          },
+          {
+            "in": "query",
+            "name": "channel",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Channel"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoreDetailResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        },
+        "summary": "Store Detail",
+        "tags": [
+          "catalog"
+        ]
+      }
+    }
+  },
+  "servers": []
+}
