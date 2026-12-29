@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1.7
-FROM python:3.12-slim-trixie AS builder
+FROM python:3.15-slim-trixie AS builder
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
@@ -26,7 +26,7 @@ RUN uv pip install --python /opt/venv/bin/python \
     "pytest>=8.3" "pytest-django>=4.9" "ruff>=0.8" "pip-audit>=2.7" && \
     uv pip install --python /opt/venv/bin/python -e /scrapers --no-deps
 
-FROM python:3.12-slim-trixie AS runtime-base
+FROM python:3.15-slim-trixie AS runtime-base
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
