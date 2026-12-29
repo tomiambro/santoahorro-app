@@ -331,3 +331,103 @@ def test_coto_parser_and_browser_disabled_guard(monkeypatch: pytest.MonkeyPatch)
     monkeypatch.delenv("USE_BROWSER", raising=False)
     with pytest.raises(BrowserUnavailableError):
         scraper.fetch(HttpClient(resolve_dns=False))
+
+
+def test_modo_skips_unrecognized_merchants_regional_promos_and_unknown_banks() -> None:
+    scraper = ModoPromosScraper()
+    raw = RawPayload(
+        source_key="modo_promos",
+        fetched_at=datetime(2026, 12, 28, tzinfo=UTC),
+        payload=[
+            {
+                "slug": "farmacia-vilela-oct26",
+                "benefit": {
+                    "name": "20% en Farmacia Vilela",
+                    "type": "cashback",
+                    "status": "active",
+                    "search_tags": "farmacias,20%",
+                    "card": {"benefit": "20% de reintegro", "validity_place": "Farmacia Vilela"},
+                },
+                "banks": [{"name": "Galicia", "bcra_code": "0007", "hub_bank_id": "galicia"}],
+            },
+            {
+                "slug": "30-regional-supermercados-ene26",
+                "benefit": {
+                    "name": "30% en supermercados",
+                    "type": "cashback",
+                    "status": "active",
+                    "search_tags": "supermercados,30%",
+                    "card": {
+                        "benefit": "30% de reintegro",
+                        "validity_place": "Supermercados",
+                        "participating_bank": "Corrientes",
+                    },
+                },
+                "banks": [{"name": "Banco de Corrientes", "bcra_code": "0094"}],
+            },
+            {
+                "slug": "coto-test-banks",
+                "benefit": {
+                    "name": "25% en COTO",
+                    "type": "cashback",
+                    "status": "active",
+                    "card": {"benefit": "25% de reintegro", "validity_place": "COTO"},
+                },
+                "banks": [
+                    {"name": "Banco del Chubut", "bcra_code": "0083"},
+                    {"name": "Banco Galicia", "bcra_code": "0007", "hub_bank_id": "galicia"},
+                ],
+            },
+        ],
+    )
+    deals = scraper.parse(raw)
+    assert len(deals) == 1
+    assert deals[0].chain_id == "coto"
+    assert deals[0].bank_issuer_id == "galicia"
+
+
+def test_farmacity_parser_extracts_embedded_vtex_json() -> None:
+    scraper = FarmacityPromosScraper()
+    rows = [
+        {
+            "Logo": "payment-galicia.png",
+            "Tarjeta": "VISA",
+            "Banco": "GALICIA",
+            "Nombre": "Banco Galicia",
+            "Cuotas": "1",
+            "Tienda": "SUCURSAL",
+            "Promoción": (
+                "Jueves 25% de Ahorro, Exclusivo abonando a través de MODO con tarjetas de "
+                "Débito Visa. Tope de reintegro $ 15.000 por cuenta, por mes. SUCURSALES"
+            ),
+            "Legales": "<span>No acumulable.</span>",
+        },
+        {
+            "Logo": "",
+            "Tarjeta": "VISA",
+            "Banco": "GALICIA",
+            "Nombre": "Banco Galicia",
+            "Cuotas": "2",
+            "Tienda": "",
+            "Promoción": "",
+            "Legales": "",
+        },
+    ]
+    embedded = json.dumps(json.dumps(rows, indent=2, ensure_ascii=False))
+    html = f'<script>window.__STATE__ = {{"data": {embedded}}};</script>'
+    deals = scraper.parse(
+        RawPayload(
+            source_key="farmacity_promos",
+            fetched_at=datetime(2026, 12, 28, tzinfo=UTC),
+            payload=html,
+        )
+    )
+    assert len(deals) == 1
+    d = deals[0]
+    assert d.chain_id == "farmacity"
+    assert d.bank_issuer_id == "galicia"
+    assert d.payment_method_id == "modo"
+    assert d.percent_off == 25
+    assert d.cap_amount_ars == 15000
+    assert d.cap_period == "mensual"
+    assert d.is_stackable is False

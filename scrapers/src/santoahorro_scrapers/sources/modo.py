@@ -190,19 +190,20 @@ class ModoPromosScraper(BaseScraper):
             faq_text = _html_to_text(str(details.get("faq") or ""))
             combined_text = f"{name} {validity_place} {search_tags} {terms_text}"
 
-            if is_non_amba_only_promo(f"{name} {validity_place} {slug}"):
+            participating_bank = str(card.get("participating_bank") or "")
+            if is_non_amba_only_promo(f"{name} {validity_place} {participating_bank} {slug}"):
                 continue
 
             chain_id, _ = normalize_chain_id(f"{validity_place} {name} {slug}")
             store_type_filter = None
             if chain_id is None:
-                lower_meta = f"{validity_place} {search_tags} {slug}".lower()
-                if "farmacia" in lower_meta:
+                vp_norm = validity_place.strip().lower()
+                if vp_norm in {"farmacia", "farmacias"}:
                     store_type_filter = ["farmacia"]
-                elif "supermercado" in lower_meta:
+                elif vp_norm in {"supermercado", "supermercados"}:
                     store_type_filter = ["supermercado"]
                 else:
-                    # Skip non-grocery/non-pharmacy MODO promos (transport, fuel, apparel, etc.).
+                    # Skip unrecognized specific merchants and non-grocery promos.
                     continue
 
             conditions_obj = benefit.get("conditions") or {}
@@ -299,6 +300,9 @@ class ModoPromosScraper(BaseScraper):
                 bcra = str(bk.get("bcra_code") or "").strip() or None
                 hub_id = str(bk.get("hub_bank_id") or "").strip() or None
                 bank_id = normalize_bank_key(b_name, bcra_code=bcra, modo_hub_id=hub_id)
+                if banks and bank_id is None:
+                    # Skip unrecognized regional banks rather than emitting bank_issuer_id=None.
+                    continue
                 bank_key = bank_id or hub_id or bcra or "all"
                 ext_ref = truncate_text(f"modo:{slug}:{bank_key}", 160)
                 if ext_ref in emitted_refs:

@@ -340,6 +340,13 @@ _NON_AMBA_MARKERS = (
     "bahia blanca",
     "san juan",
     "bariloche",
+    "corrientes",
+    "santa fe",
+    "entre rios",
+    "san luis",
+    "chubut",
+    "tierra del fuego",
+    "rio negro",
 )
 
 
