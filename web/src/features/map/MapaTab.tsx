@@ -3,9 +3,13 @@ import {
   Map as MapLibreMap,
   Marker,
   NavigationControl,
+  setWorkerUrl,
   type GeoJSONSource,
 } from "maplibre-gl";
+import maplibreWorkerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
 import { AlertCircle, LocateFixed, MapPin, RefreshCw } from "lucide-react";
+
+setWorkerUrl(maplibreWorkerUrl);
 
 import type { MapStorePin } from "../../api/client";
 import { useMapDeals } from "../../api/hooks";
@@ -499,20 +503,20 @@ export function MapaTab({
       {gpsError && (
         <div
           role="status"
-          className="absolute bottom-24 left-3 right-16 z-10 rounded-xl border border-[var(--prov-vecinos-border)] bg-[var(--bg-surface)]/95 px-3 py-2 text-xs text-[var(--prov-vecinos-text)] shadow-[var(--shadow-pin)] backdrop-blur-md"
+          className="absolute right-16 bottom-12 left-3 z-10 rounded-xl border border-[var(--prov-vecinos-border)] bg-[var(--bg-surface)]/95 px-3 py-2 text-xs text-[var(--prov-vecinos-text)] shadow-[var(--shadow-pin)] backdrop-blur-md"
         >
           {gpsError}
         </div>
       )}
 
-      {/* Floating GPS re-center button */}
+      {/* Floating GPS re-center button positioned above MapLibre zoom controls */}
       <button
         type="button"
         onClick={handleRecenterGps}
         disabled={gpsLoading}
         aria-label="Centrar en mi ubicación actual"
         title="Centrar en mi ubicación actual"
-        className="absolute right-3 bottom-28 z-10 inline-flex h-[44px] w-[44px] items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-[var(--shadow-pin)] transition-colors hover:bg-[var(--bg-elevated)] disabled:opacity-60"
+        className="absolute right-[10px] bottom-[152px] z-10 inline-flex h-[44px] w-[44px] items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-[var(--shadow-pin)] transition-colors hover:bg-[var(--bg-elevated)] disabled:opacity-60"
       >
         <LocateFixed className={`h-5 w-5 ${gpsLoading ? "animate-pulse" : ""}`} aria-hidden="true" />
       </button>

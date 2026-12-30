@@ -121,7 +121,7 @@ export function PaymentFilterBar({
       <div
         role="region"
         aria-label="Filtrar por medios de pago"
-        className="no-scrollbar mx-auto flex w-full max-w-3xl items-center gap-2 overflow-x-auto px-3 py-2 sm:px-4"
+        className="no-scrollbar mx-auto flex w-full max-w-3xl items-center gap-2 overflow-x-auto px-3 py-2 sm:px-4 md:flex-wrap md:justify-center md:overflow-visible"
       >
         <button
           type="button"

@@ -126,7 +126,7 @@ export function CategoryWinnersSection({
                   <span className="truncate text-sm font-semibold text-[var(--text-primary)]">
                     {deal.name}
                   </span>
-                  <span className="tabular-nums truncate text-xs text-[var(--text-secondary)]">
+                  <span className="tabular-nums text-xs leading-snug text-[var(--text-secondary)]">
                     {[paymentLabel, distLabel, capLabel].filter(Boolean).join(" · ")}
                   </span>
                 </div>
