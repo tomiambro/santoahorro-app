@@ -38,16 +38,6 @@ const LazyMapaTab = lazy(() =>
   import("./features/map/MapaTab").then((mod) => ({ default: mod.MapaTab })),
 );
 
-const queryClient = new QueryClient({
-  defaultOptions: {
-    queries: {
-      staleTime: 30_000,
-      retry: 1,
-      refetchOnWindowFocus: false,
-    },
-  },
-});
-
 function AppShell() {
   const [activeTab, setActiveTab] = useState<TabId>(() =>
     typeof window === "undefined" ? "hoy" : parseTabFromPath(window.location.pathname),
@@ -265,6 +255,19 @@ function AppShell() {
 }
 
 export default function App() {
+  const [queryClient] = useState(
+    () =>
+      new QueryClient({
+        defaultOptions: {
+          queries: {
+            staleTime: 30_000,
+            retry: 1,
+            refetchOnWindowFocus: false,
+          },
+        },
+      }),
+  );
+
   return (
     <QueryClientProvider client={queryClient}>
       <AppShell />

@@ -39,12 +39,19 @@ function assertJsonResponse(response: Response): void {
   }
 }
 
+const effectiveBaseUrl =
+  API_BASE_URL ||
+  (typeof window !== "undefined" && window.location?.origin && window.location.origin !== "null"
+    ? window.location.origin
+    : "http://localhost");
+
 export const apiClient = createClient<paths>({
-  baseUrl: API_BASE_URL,
+  baseUrl: effectiveBaseUrl,
   credentials: "include",
   headers: {
     Accept: "application/json",
   },
+  fetch: (input: Request) => globalThis.fetch(input),
 });
 
 export interface FetchTodayDealsParams {
