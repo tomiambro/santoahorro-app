@@ -164,7 +164,10 @@ export function MapaTab({
                 map.easeTo({ center: coords, zoom: Math.min(map.getZoom() + 2, 17) });
               });
           });
-          const marker = new Marker({ element: btn, anchor: "center" })
+          const wrapper = document.createElement("div");
+          wrapper.className = "sh-marker-root";
+          wrapper.appendChild(btn);
+          const marker = new Marker({ element: wrapper, anchor: "center" })
             .setLngLat(coords)
             .addTo(map);
           nextMarkers.set(key, marker);
@@ -216,7 +219,10 @@ export function MapaTab({
             onSelectStoreRef.current(storeId);
           });
 
-          const marker = new Marker({ element: btn, anchor: "center" })
+          const wrapper = document.createElement("div");
+          wrapper.className = "sh-marker-root";
+          wrapper.appendChild(btn);
+          const marker = new Marker({ element: wrapper, anchor: "bottom" })
             .setLngLat(coords)
             .addTo(map);
           nextMarkers.set(key, marker);
@@ -361,15 +367,26 @@ export function MapaTab({
   }, [resolvedTheme, clearMarkers]);
 
   // Push fresh pins into the GeoJSON source whenever query data changes.
+  const pinsSignature = useMemo(
+    () =>
+      pins
+        .map((p) => `${p.store_id}:${p.percent_off ?? ""}:${p.installments_count ?? ""}:${p.accent_hex}:${p.extra_discounts_count}`)
+        .join("|"),
+    [pins],
+  );
+  const lastPinsSignatureRef = useRef<string>("");
+
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !mapReady) return;
     const source = map.getSource(SOURCE_ID) as GeoJSONSource | undefined;
     if (!source) return;
+    if (lastPinsSignatureRef.current === pinsSignature) return;
+    lastPinsSignatureRef.current = pinsSignature;
     clearMarkers();
     source.setData(pinsToGeoJson(pins));
     window.requestAnimationFrame(() => syncMarkers());
-  }, [pins, mapReady, clearMarkers, syncMarkers]);
+  }, [pins, pinsSignature, mapReady, clearMarkers, syncMarkers]);
 
   // Recenter map and update user location dot whenever selected location changes.
   useEffect(() => {
@@ -380,10 +397,13 @@ export function MapaTab({
     map.flyTo({ center: [location.lng, location.lat], zoom: 13.5, duration: 500 });
 
     if (!userMarkerRef.current) {
+      const wrapper = document.createElement("div");
+      wrapper.className = "sh-marker-root";
       const dot = document.createElement("div");
       dot.className = "sh-user-dot";
       dot.setAttribute("aria-hidden", "true");
-      userMarkerRef.current = new Marker({ element: dot, anchor: "center" })
+      wrapper.appendChild(dot);
+      userMarkerRef.current = new Marker({ element: wrapper, anchor: "center" })
         .setLngLat([location.lng, location.lat])
         .addTo(map);
     } else {

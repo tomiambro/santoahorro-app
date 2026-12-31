@@ -47,11 +47,13 @@ function DiscountDetailCard({
   categoryLabelMap: Map<string, string>;
 }) {
   const [voteFeedback, setVoteFeedback] = useState<"up" | "down" | null>(null);
+  const [termsExpanded, setTermsExpanded] = useState(false);
 
   const capLabel = formatCapFull(discount.cap_amount_ars, discount.cap_period);
   const minPurchaseLabel = formatMinPurchase(discount.min_purchase_ars, false);
   const freshness = formatRelativeValidation(discount.last_validated_at);
   const paymentLabel = formatPaymentLabel(discount.payment_method_name, discount.bank_issuer_name);
+  const hasLongTerms = Boolean(discount.conditions && discount.conditions.length > 180);
 
   const excludedLabels = discount.excluded_categories
     .map((slug) => categoryLabelMap.get(slug) ?? slug)
@@ -104,7 +106,29 @@ function DiscountDetailCard({
             </p>
           )}
           {discount.eligibility_note && <p className="m-0">{discount.eligibility_note}</p>}
-          {discount.conditions && <p className="m-0">{discount.conditions}</p>}
+          {discount.conditions && (
+            <div className="flex flex-col items-start gap-1">
+              <p
+                data-testid="sheet-discount-terms"
+                className={`m-0 whitespace-pre-line break-words ${
+                  hasLongTerms && !termsExpanded ? "line-clamp-3" : ""
+                }`}
+              >
+                {discount.conditions}
+              </p>
+              {hasLongTerms && (
+                <button
+                  type="button"
+                  onClick={() => setTermsExpanded((prev) => !prev)}
+                  aria-expanded={termsExpanded}
+                  data-testid="sheet-terms-toggle"
+                  className="min-h-[36px] border-0 bg-transparent px-0 py-1 text-xs font-medium text-[var(--highlight-accent)] hover:underline cursor-pointer"
+                >
+                  {termsExpanded ? "Mostrar menos" : "Leer términos completos"}
+                </button>
+              )}
+            </div>
+          )}
         </div>
       )}
 
@@ -345,14 +369,14 @@ export function StoreDetailSheet({
                 </section>
 
                 {otherDays.length > 0 && (
-                  <section aria-label="Descuentos en otros días" className="flex flex-col gap-2.5">
+                  <section aria-label="Descuentos en otros días de la semana" className="flex flex-col gap-2.5">
                     <button
                       type="button"
                       onClick={() => setShowOtherDays((prev) => !prev)}
                       aria-expanded={showOtherDays}
                       className="flex min-h-[44px] items-center justify-between rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3.5 text-sm font-medium text-[var(--text-primary)]"
                     >
-                      <span>Otros días ({otherDays.length})</span>
+                      <span>Otros días de la semana ({otherDays.length})</span>
                       <span className="text-xs text-[var(--text-secondary)]">
                         {showOtherDays ? "Ocultar" : "Ver"}
                       </span>

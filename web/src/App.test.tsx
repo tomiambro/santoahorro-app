@@ -12,6 +12,9 @@ import {
 } from "./lib/previewFixtures";
 import { SHOPPING_LIST_STORAGE_KEY } from "./lib/shoppingListStorage";
 
+const LONG_TERMS =
+  "VÁLIDO HACIENDO TU COMPRA CUALQUIER DÍA Y PROGRAMANDO LA ENTREGA LOS DÍAS JUEVES DEL MES, EN EL CASO DE COMPRAS ONLINE. VÁLIDO PARA COMPRAS POR UNA SUMA IGUAL O SUPERIOR A TOTAL DE $400.000 EN EL MES, ABONARLAS EN SU TOTALIDAD CON LA TARJETA Y RECIBIRÁN UN REINTEGRO POR $100.000 POR MES POR CUENTA.";
+
 function createJsonResponse(payload: unknown): Response {
   return new Response(JSON.stringify(payload), {
     status: 200,
@@ -19,7 +22,7 @@ function createJsonResponse(payload: unknown): Response {
   });
 }
 
-function mockBackendApi() {
+function mockBackendApi(options?: { withLongTermsAndOtherDays?: boolean }) {
   return vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
     const rawUrl = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
     const url = new URL(rawUrl, "http://localhost");
@@ -49,7 +52,20 @@ function mockBackendApi() {
       const storeId = url.pathname.replace("/api/stores/", "");
       const lat = Number(url.searchParams.get("lat") ?? -34.5889);
       const lng = Number(url.searchParams.get("lng") ?? -58.4106);
-      return createJsonResponse(buildPreviewStoreDetail({ storeId, lat, lng }));
+      const detail = buildPreviewStoreDetail({ storeId, lat, lng });
+      if (detail && options?.withLongTermsAndOtherDays) {
+        detail.discounts[0] = {
+          ...detail.discounts[0],
+          conditions: LONG_TERMS,
+        };
+        detail.discounts.push({
+          ...detail.discounts[0],
+          id: "90000000-0000-4000-8000-000000000999",
+          is_valid_today: false,
+          valid_days_label: "Jue",
+        });
+      }
+      return createJsonResponse(detail);
     }
 
     return new Response(JSON.stringify({ detail: "Not found" }), {
@@ -84,12 +100,10 @@ describe("PER-165 App shell, Hoy feed, filters & StoreDetailSheet", () => {
 
     expect(await screen.findByRole("heading", { name: "Mejores descuentos hoy" })).toBeInTheDocument();
 
-    // Section 1 caps at 6 rows initially and shows Ver todos toggle for 8 total fixtures
     const initialRows = await screen.findAllByTestId("hoy-deal-row");
     expect(initialRows).toHaveLength(6);
     expect(screen.getByTestId("hoy-show-all-toggle")).toHaveTextContent("Ver todos");
 
-    // Expand to see all rows including installments benefit (Jumbo 3 cuotas, never null%)
     fireEvent.click(screen.getByTestId("hoy-show-all-toggle"));
     await waitFor(() => {
       expect(screen.getAllByTestId("hoy-deal-row")).toHaveLength(8);
@@ -98,36 +112,36 @@ describe("PER-165 App shell, Hoy feed, filters & StoreDetailSheet", () => {
     expect(screen.queryByText(/null%/i)).not.toBeInTheDocument();
     expect(screen.getByText(/Mín\. \$50\.000/)).toBeInTheDocument();
 
-    // Section 2 renders all 8 categories and highlights Lista categories
     expect(screen.getByTestId("category-card-carnes")).toHaveAttribute("data-in-list", "true");
     expect(screen.getByTestId("category-list-badge-carnes")).toHaveTextContent("En tu lista");
     expect(screen.getByTestId("category-card-farmacia")).toHaveAttribute("data-in-list", "true");
     expect(screen.getByTestId("category-card-panaderia")).toHaveAttribute("data-in-list", "false");
 
-    // Section 3 renders full-basket one-stop recommendation
     expect(screen.getByRole("heading", { name: "Comprá en un solo lugar:" })).toBeInTheDocument();
     expect(screen.getByTestId("one-stop-card")).toHaveTextContent("Carrefour");
   });
 
-  it("persists standalone and 2-level bank payment filters across remount", async () => {
+  it("uses banks-first filtering, narrows with 1-tap methods, and persists across remount", async () => {
     const fetchSpy = mockBackendApi();
     const { unmount } = render(<App />);
 
-    await screen.findByTestId("filter-chip-mercado_pago");
-    fireEvent.click(screen.getByTestId("filter-chip-mercado_pago"));
-
-    await waitFor(() => {
-      expect(window.localStorage.getItem(PAYMENT_PREFS_STORAGE_KEY)).toContain("mercado_pago");
-    });
-
-    // Open MODO 2-level bank issuer dialog and choose Galicia
-    fireEvent.click(screen.getByTestId("filter-chip-modo"));
+    // Choose bank first via the unified Bancos dialog
+    const banksBtn = await screen.findByTestId("filter-chip-banks");
+    fireEvent.click(banksBtn);
     const dialog = await screen.findByRole("dialog");
     fireEvent.click(within(dialog).getByRole("button", { name: "Banco Galicia" }));
     fireEvent.click(within(dialog).getByRole("button", { name: "Listo" }));
 
     await waitFor(() => {
-      expect(screen.getByTestId("filter-chip-modo")).toHaveTextContent("MODO · Galicia");
+      expect(screen.getByTestId("filter-chip-banks")).toHaveTextContent("Galicia");
+    });
+
+    // Narrow with 1-tap MODO and standalone MP (dinero en cuenta)
+    fireEvent.click(screen.getByTestId("filter-chip-modo"));
+    fireEvent.click(screen.getByTestId("filter-chip-mercado_pago"));
+
+    await waitFor(() => {
+      expect(window.localStorage.getItem(PAYMENT_PREFS_STORAGE_KEY)).toContain("galicia");
     });
 
     unmount();
@@ -135,7 +149,8 @@ describe("PER-165 App shell, Hoy feed, filters & StoreDetailSheet", () => {
     // Remount simulates anonymous page reload
     render(<App />);
     await waitFor(() => {
-      expect(screen.getByTestId("filter-chip-modo")).toHaveTextContent("MODO · Galicia");
+      expect(screen.getByTestId("filter-chip-banks")).toHaveTextContent("Galicia");
+      expect(screen.getByTestId("filter-chip-modo")).toHaveAttribute("aria-pressed", "true");
       expect(screen.getByTestId("filter-chip-mercado_pago")).toHaveAttribute("aria-pressed", "true");
     });
 
@@ -169,8 +184,8 @@ describe("PER-165 App shell, Hoy feed, filters & StoreDetailSheet", () => {
     expect(window.localStorage.getItem(LOCATION_STORAGE_KEY)).toContain("san-martin");
   });
 
-  it("opens shared StoreDetailSheet with Cómo llegar, provenance badges & validation hook", async () => {
-    mockBackendApi();
+  it("opens StoreDetailSheet with expandable full terms, Otros días de la semana & validation hook", async () => {
+    mockBackendApi({ withLongTermsAndOtherDays: true });
     render(<App />);
 
     const rows = await screen.findAllByTestId("hoy-deal-row");
@@ -181,7 +196,19 @@ describe("PER-165 App shell, Hoy feed, filters & StoreDetailSheet", () => {
     const mapsLink = within(sheet).getByRole("link", { name: /Cómo llegar/i });
     expect(mapsLink).toHaveAttribute("href", expect.stringContaining("google.com/maps"));
     expect(within(sheet).getByText("Vecinos")).toBeInTheDocument();
-    expect(within(sheet).getByText("¿Está disponible este descuento?")).toBeInTheDocument();
+
+    // Long terms toggle expands full legal text
+    const termsEl = within(sheet).getByTestId("sheet-discount-terms");
+    expect(termsEl).toHaveClass("line-clamp-3");
+    expect(termsEl).toHaveTextContent(LONG_TERMS);
+    const termsToggle = within(sheet).getByTestId("sheet-terms-toggle");
+    expect(termsToggle).toHaveTextContent("Leer términos completos");
+    fireEvent.click(termsToggle);
+    expect(termsEl).not.toHaveClass("line-clamp-3");
+    expect(termsToggle).toHaveTextContent("Mostrar menos");
+
+    // Clarified section label avoids confusion with Día chain
+    expect(within(sheet).getByRole("button", { name: /Otros días de la semana \(1\)/i })).toBeInTheDocument();
 
     fireEvent.click(within(sheet).getByRole("button", { name: "Sí" }));
     expect(
@@ -203,7 +230,6 @@ describe("PER-165 App shell, Hoy feed, filters & StoreDetailSheet", () => {
     expect(window.location.pathname).toBe("/lista");
     expect(screen.getByRole("heading", { name: "Lista de compras" })).toBeInTheDocument();
 
-    // Toggle theme dark -> light
     fireEvent.click(screen.getByTestId("theme-toggle"));
     expect(document.documentElement.dataset.theme).toBe("light");
     expect(window.localStorage.getItem("santoahorro:theme:v1")).toBe("light");

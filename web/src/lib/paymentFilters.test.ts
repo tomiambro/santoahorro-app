@@ -1,53 +1,66 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
 import {
-  clearMethodSelections,
+  clearBanks,
+  EMPTY_PAYMENT_FILTERS,
   PAYMENT_PREFS_STORAGE_KEY,
-  readStoredPaymentSelections,
-  savePaymentSelections,
+  readStoredPaymentFilters,
+  savePaymentFilters,
   serializePaymentPairs,
-  toggleMethodAllBanks,
-  toggleMethodBankPair,
-  toggleStandaloneMethod,
+  toggleBank,
+  toggleMethod,
 } from "./paymentFilters";
 
-describe("paymentFilters", () => {
+describe("paymentFilters (banks-first)", () => {
   beforeEach(() => {
     window.localStorage.clear();
   });
 
-  it("persists and reloads selections from localStorage", () => {
-    const initial = [
-      { payment_method_id: "mercado_pago", bank_issuer_id: null },
-      { payment_method_id: "modo", bank_issuer_id: "galicia" },
-    ];
-    savePaymentSelections(initial);
+  it("persists and reloads banks-first state from localStorage", () => {
+    const state = { banks: ["galicia"], methods: ["efectivo", "modo"] };
+    savePaymentFilters(state);
     expect(window.localStorage.getItem(PAYMENT_PREFS_STORAGE_KEY)).toBeTruthy();
-    expect(readStoredPaymentSelections()).toEqual(initial);
+    expect(readStoredPaymentFilters()).toEqual(state);
   });
 
-  it("serializes sorted comma-separated pairs matching backend format", () => {
-    expect(
-      serializePaymentPairs([
-        { payment_method_id: "credito", bank_issuer_id: "mercado_pago" },
-        { payment_method_id: "mercado_pago", bank_issuer_id: null },
+  it("migrates legacy array-of-pairs localStorage format cleanly", () => {
+    window.localStorage.setItem(
+      PAYMENT_PREFS_STORAGE_KEY,
+      JSON.stringify([
         { payment_method_id: "modo", bank_issuer_id: "galicia" },
+        { payment_method_id: "mercado_pago", bank_issuer_id: null },
       ]),
-    ).toBe("credito:mercado_pago,mercado_pago,modo:galicia");
-    expect(serializePaymentPairs([])).toBeUndefined();
+    );
+    expect(readStoredPaymentFilters()).toEqual({
+      banks: ["galicia"],
+      methods: ["mercado_pago", "modo"],
+    });
   });
 
-  it("replaces wildcard when choosing a specific bank and clears method cleanly", () => {
-    let next = toggleMethodAllBanks([], "modo");
-    expect(next).toEqual([{ payment_method_id: "modo", bank_issuer_id: null }]);
+  it("expands selected banks across MODO/Débito/Crédito (and Cuenta DNI for Provincia)", () => {
+    expect(serializePaymentPairs({ banks: ["galicia"], methods: [] })).toBe(
+      "credito:galicia,debito:galicia,modo:galicia",
+    );
+    expect(serializePaymentPairs({ banks: ["provincia"], methods: [] })).toBe(
+      "credito:provincia,cuenta_dni:provincia,debito:provincia,modo:provincia",
+    );
+  });
 
-    next = toggleMethodBankPair(next, "modo", "galicia");
-    expect(next).toEqual([{ payment_method_id: "modo", bank_issuer_id: "galicia" }]);
+  it("combines selected banks with narrowed payment methods cleanly", () => {
+    let next = toggleBank(EMPTY_PAYMENT_FILTERS, "galicia");
+    next = toggleBank(next, "bbva");
+    next = toggleMethod(next, "modo");
+    next = toggleMethod(next, "efectivo");
+    expect(serializePaymentPairs(next)).toBe("efectivo,modo:bbva,modo:galicia");
 
-    next = toggleStandaloneMethod(next, "efectivo");
-    expect(next).toHaveLength(2);
+    next = clearBanks(next);
+    expect(serializePaymentPairs(next)).toBe("efectivo,modo");
+  });
 
-    next = clearMethodSelections(next, "modo");
-    expect(next).toEqual([{ payment_method_id: "efectivo", bank_issuer_id: null }]);
+  it("serializes standalone methods without banks and returns undefined when empty", () => {
+    expect(serializePaymentPairs({ banks: [], methods: ["mercado_pago", "efectivo"] })).toBe(
+      "efectivo,mercado_pago",
+    );
+    expect(serializePaymentPairs(EMPTY_PAYMENT_FILTERS)).toBeUndefined();
   });
 });

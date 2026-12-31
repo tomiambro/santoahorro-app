@@ -17,10 +17,12 @@ import {
   type StoredLocation,
 } from "./lib/locationStorage";
 import {
-  readStoredPaymentSelections,
-  savePaymentSelections,
+  EMPTY_PAYMENT_FILTERS,
+  hasActivePaymentFilters,
+  readStoredPaymentFilters,
+  savePaymentFilters,
   serializePaymentPairs,
-  type StoredPaymentSelection,
+  type PaymentFilterState,
 } from "./lib/paymentFilters";
 import { PREVIEW_CATALOG_META } from "./lib/previewFixtures";
 import { getTabTitle, navigateToTab, parseTabFromPath, type TabId } from "./lib/router";
@@ -44,8 +46,8 @@ function AppShell() {
   );
   const [location, setLocation] = useState<StoredLocation>(() => readStoredLocation());
   const [locationDialogOpen, setLocationDialogOpen] = useState(false);
-  const [paymentSelections, setPaymentSelections] = useState<StoredPaymentSelection[]>(() =>
-    readStoredPaymentSelections(),
+  const [paymentFilters, setPaymentFilters] = useState<PaymentFilterState>(() =>
+    readStoredPaymentFilters(),
   );
   const [themePref, setThemePref] = useState<ThemePreference>(() => readStoredTheme());
   const [resolvedTheme, setResolvedTheme] = useState<ResolvedTheme>(() =>
@@ -107,7 +109,7 @@ function AppShell() {
     return map;
   }, [catalogMeta.categories]);
 
-  const pairs = useMemo(() => serializePaymentPairs(paymentSelections), [paymentSelections]);
+  const pairs = useMemo(() => serializePaymentPairs(paymentFilters), [paymentFilters]);
 
   const handleSelectTab = useCallback((tab: TabId) => {
     setActiveTab(tab);
@@ -119,21 +121,21 @@ function AppShell() {
     saveStoredLocation(next);
   }, []);
 
-  const handleChangePaymentSelections = useCallback(
-    (next: StoredPaymentSelection[], toggledMethod: string) => {
-      setPaymentSelections(next);
-      savePaymentSelections(next);
+  const handleChangePaymentFilters = useCallback(
+    (next: PaymentFilterState, toggledKey: string) => {
+      setPaymentFilters(next);
+      savePaymentFilters(next);
       trackEvent("filter_toggled", {
-        method: toggledMethod,
-        active_count: next.length,
+        method: toggledKey,
+        active_count: next.banks.length + next.methods.length,
       });
     },
     [],
   );
 
   const handleClearFilters = useCallback(() => {
-    setPaymentSelections([]);
-    savePaymentSelections([]);
+    setPaymentFilters(EMPTY_PAYMENT_FILTERS);
+    savePaymentFilters(EMPTY_PAYMENT_FILTERS);
     trackEvent("filter_toggled", { method: "all", active_count: 0 });
   }, []);
 
@@ -181,8 +183,8 @@ function AppShell() {
           <PaymentFilterBar
             paymentMethods={catalogMeta.payment_methods}
             bankIssuers={catalogMeta.bank_issuers}
-            selections={paymentSelections}
-            onChangeSelections={handleChangePaymentSelections}
+            filters={paymentFilters}
+            onChangeFilters={handleChangePaymentFilters}
           />
         )}
       </div>
@@ -212,7 +214,7 @@ function AppShell() {
             <HoyTab
               location={location}
               pairs={pairs}
-              hasActiveFilters={paymentSelections.length > 0}
+              hasActiveFilters={hasActivePaymentFilters(paymentFilters)}
               highlightedCategories={listCategories}
               previewMode={previewMode}
               onSelectStore={handleOpenStore}
