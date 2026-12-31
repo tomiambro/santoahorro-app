@@ -216,6 +216,81 @@ def test_jumbo_parser_filters_non_amba_and_electro_only() -> None:
     assert d.cap_amount_ars == 25000
 
 
+def test_jumbo_parser_handles_fixed_ars_combo_and_full_conditions() -> None:
+    scraper = JumboPromosScraper()
+    future_ts = str(int(datetime(2027, 6, 30, 12, 0, tzinfo=UTC).timestamp()))
+    past_ts = str(int(datetime(2025, 1, 1, 12, 0, tzinfo=UTC).timestamp()))
+    long_info = (
+        "VÁLIDO HACIENDO TU COMPRA CUALQUIER DÍA Y PROGRAMANDO LA ENTREGA LOS DÍAS JUEVES "
+        "DEL MES, EN EL CASO DE COMPRAS ONLINE. VÁLIDO PARA COMPRAS POR UNA SUMA IGUAL O "
+        "SUPERIOR A TOTAL DE $400.000 EN EL MES, ABONARLAS EN SU TOTALIDAD CON LA TARJETA Y "
+        "RECIBIRÁN UN REINTEGRO POR $100.000 POR MES POR CUENTA. NO INCLUYE ELECTRO, CARNES, "
+        "BODEGAS LA RURAL, RUTINI WINES, LEONCIO ARIZU, CHANDON, TERRAZAS DE LOS ANDES."
+    )
+    items = [
+        {
+            "banks": [{"name": "Amex"}],
+            "dateStart": past_ts,
+            "dateEnd": future_ts,
+            "days": ["4"],
+            "discount": "100.00",
+            "discountText": "mil $",
+            "installmentsText": "de reintegro en compras mensuales mayores a $400.000 en el mes",
+            "info": long_info,
+        },
+        {
+            "banks": [{"name": "CencoPay"}],
+            "dateStart": past_ts,
+            "dateEnd": future_ts,
+            "days": ["2"],
+            "discount": "25.00",
+            "discountText": "% y 3 Cuotas Sin Interés",
+            "installmentsText": "en toda la compra",
+            "info": "Tope de reintegro $12.000 por compra.",
+        },
+        {
+            "banks": [{"name": "Visa y Master"}],
+            "dateStart": past_ts,
+            "dateEnd": future_ts,
+            "days": ["1"],
+            "discount": "12.00",
+            "discountText": "cuotas con interés",
+            "installmentsText": "Todos los días",
+            "info": "Financiación con interés.",
+        },
+        {
+            "banks": [{"name": "Test"}],
+            "dateStart": past_ts,
+            "dateEnd": future_ts,
+            "days": ["1"],
+            "discount": "95.00",
+            "discountText": "%",
+            "info": "Valor erróneo mayor a 85%.",
+        },
+    ]
+    raw = RawPayload(
+        source_key="jumbo_promos",
+        fetched_at=datetime(2026, 12, 31, tzinfo=UTC),
+        payload={"value": json.dumps(items)},
+    )
+    deals = scraper.parse(raw)
+    assert len(deals) == 2
+
+    amex = deals[0]
+    assert amex.benefit_type == "cashback"
+    assert amex.percent_off == 25
+    assert amex.min_purchase_ars == 400000
+    assert amex.cap_amount_ars == 100000
+    assert amex.cap_period == "mensual"
+    assert len(amex.conditions) > 280
+    assert "REINTEGRO POR $100.000 POR MES POR CUENTA" in amex.conditions
+
+    combo = deals[1]
+    assert combo.benefit_type == "cashback"
+    assert combo.percent_off == 25
+    assert combo.installments_count is None
+
+
 def test_dia_parser_extracts_embedded_cms_cards() -> None:
     scraper = DiaPromosScraper()
     cards = [

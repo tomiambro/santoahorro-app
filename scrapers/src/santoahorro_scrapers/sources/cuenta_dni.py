@@ -12,6 +12,7 @@ from santoahorro_scrapers.base.models import (
 )
 from santoahorro_scrapers.base.parsing import (
     ARGENTINA_TZ,
+    clean_text,
     normalize_key,
     parse_cap_ars,
     parse_eligibility_note,
@@ -20,7 +21,6 @@ from santoahorro_scrapers.base.parsing import (
     parse_min_purchase_ars,
     parse_spanish_weekdays,
     today_argentina,
-    truncate_text,
 )
 from santoahorro_scrapers.base.scraper import BaseScraper
 
@@ -190,7 +190,10 @@ class CuentaDniScraper(BaseScraper):
                     excluded_categories=parse_excluded_categories(legal),
                     is_stackable=parse_is_stackable(f"{bajada} {legal}"),
                     eligibility_note=parse_eligibility_note(combined),
-                    conditions=truncate_text(f"{title}. {bajada}".strip(". "), 280),
+                    conditions=clean_text(
+                        f"{title}. {bajada}. {legal}".strip(". "),
+                        4000,
+                    ),
                 )
             )
         return deals

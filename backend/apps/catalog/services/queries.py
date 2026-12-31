@@ -22,7 +22,7 @@ from apps.catalog.models import ARGENTINA_TZ, BankIssuer, Discount, PaymentMetho
 from apps.community.models import DiscountVote
 
 _SLUG_RE = re.compile(r"^[a-z0-9_]{1,40}$")
-_MAX_FILTER_TOKENS = 25
+_MAX_FILTER_TOKENS = 60
 _MAX_BBOX_SPAN_DEG = 2.0
 _DEFAULT_RADIUS_M = 2500
 _MAX_NEARBY_BRANCHES = 10

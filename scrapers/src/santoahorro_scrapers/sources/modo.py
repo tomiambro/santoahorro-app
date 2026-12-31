@@ -16,6 +16,7 @@ from santoahorro_scrapers.base.models import (
     weekdays_to_mask,
 )
 from santoahorro_scrapers.base.parsing import (
+    clean_text,
     is_non_amba_only_promo,
     normalize_bank_key,
     normalize_chain_id,
@@ -294,9 +295,8 @@ class ModoPromosScraper(BaseScraper):
             )
             card_scope = parse_card_scope(f"{' '.join(card_bits)} {' '.join(nets)}")
             eligibility_note = parse_eligibility_note(combined_text)
-            cond_summary = truncate_text(
-                f"{card.get('benefit') or name}. {eligibility_note}".strip(". "), 280
-            )
+            summary_fallback = f"{card.get('benefit') or name}. {eligibility_note}".strip(". ")
+            cond_summary = clean_text(terms_text or summary_fallback, 4000)
             source_url = f"https://www.modo.com.ar/promos/{slug}"
 
             bank_rows = banks if banks else [{}]

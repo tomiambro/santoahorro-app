@@ -1,3 +1,4 @@
+import re
 import time
 from datetime import UTC, datetime
 from typing import Any
@@ -7,6 +8,7 @@ from santoahorro_scrapers.base.models import RawPayload, ScrapedStore, StoreType
 from santoahorro_scrapers.base.parsing import (
     classify_amba_location,
     normalize_chain_id,
+    normalize_key,
     truncate_text,
 )
 from santoahorro_scrapers.base.scraper import BaseStoreSeeder
@@ -24,6 +26,22 @@ AMBA_TILE_COORDS: tuple[tuple[float, float], ...] = (
     (-58.2600, -34.7250),  # Quilmes / Lomas de Zamora corridor
 )
 
+# Third-party drop-off / parcel locker networks surfaced by VTEX pickup APIs.
+_THIRD_PARTY_PICKUP_MARKERS: tuple[str, ...] = (
+    "pickit",
+    "punto hop",
+    "andreani",
+    "correo argentino",
+    "oca ",
+    "locker",
+    "punto de retiro",
+    "urbano",
+    "paq.ar",
+)
+
+_DIA_RETIRO_PREFIX_RE = re.compile(r"^retiro\s+en\s+tienda\b[\s\-:]*", re.IGNORECASE)
+_TRAILING_PICKUP_FLAG_RE = re.compile(r"\s+[PR]$")
+
 
 class VtexPickupSeeder(BaseStoreSeeder):
     def __init__(
@@ -33,6 +51,8 @@ class VtexPickupSeeder(BaseStoreSeeder):
         base_url: str,
         external_source: str,
         store_type: StoreType = "supermercado",
+        display_name: str | None = None,
+        allowed_id_prefixes: tuple[str, ...] | None = None,
         tile_coords: tuple[tuple[float, float], ...] = AMBA_TILE_COORDS,
         tile_delay_seconds: float = 0.3,
     ) -> None:
@@ -41,6 +61,10 @@ class VtexPickupSeeder(BaseStoreSeeder):
         self.external_source = external_source
         self.source_key = external_source
         self.store_type: StoreType = store_type
+        self.display_name = display_name or chain_id.title()
+        self.allowed_id_prefixes = (
+            tuple(p.lower() for p in allowed_id_prefixes) if allowed_id_prefixes else None
+        )
         self.tile_coords = tile_coords
         self.tile_delay_seconds = tile_delay_seconds
 
@@ -75,6 +99,18 @@ class VtexPickupSeeder(BaseStoreSeeder):
             if not isinstance(addr, dict):
                 continue
 
+            pickup_id = str(pickup.get("id") or "").strip()
+            if self.allowed_id_prefixes and pickup_id:
+                low_id = pickup_id.lower()
+                if not any(low_id.startswith(prefix) for prefix in self.allowed_id_prefixes):
+                    continue
+
+            friendly_name = str(pickup.get("friendlyName") or "").strip()
+            additional_info = str(pickup.get("additionalInfo") or "").strip()
+            marker_haystack = normalize_key(f"{friendly_name} {additional_info}")
+            if any(marker in marker_haystack for marker in _THIRD_PARTY_PICKUP_MARKERS):
+                continue
+
             coords = addr.get("geoCoordinates")
             if not isinstance(coords, list) or len(coords) < 2:
                 continue
@@ -83,7 +119,7 @@ class VtexPickupSeeder(BaseStoreSeeder):
             except (TypeError, ValueError):
                 continue
 
-            ext_id = str(addr.get("addressId") or pickup.get("id") or "").strip()
+            ext_id = str(addr.get("addressId") or pickup_id or "").strip()
             if not ext_id or ext_id in seen_ids:
                 continue
 
@@ -95,19 +131,23 @@ class VtexPickupSeeder(BaseStoreSeeder):
                 continue
             barrio, zona_amba = area
 
-            friendly_name = str(pickup.get("friendlyName") or "").strip()
             street = str(addr.get("street") or "").strip()
             number = str(addr.get("number") or "").strip()
             address = " ".join(part for part in (street, number) if part).strip()
             if not address:
-                address = f"{friendly_name or self.chain_id.title()}, {barrio}"
+                address = f"{friendly_name or self.display_name}, {barrio}"
 
             _, detected_fmt = normalize_chain_id(f"{self.chain_id} {friendly_name}")
-            chain_label = self.chain_id.title()
-            if friendly_name and chain_label.lower() in friendly_name.lower():
-                store_name = friendly_name
-            elif friendly_name and friendly_name.lower() != "retiro en tienda":
-                store_name = f"{chain_label} {friendly_name}"
+            chain_label = self.display_name
+            cleaned_name = friendly_name
+            if _DIA_RETIRO_PREFIX_RE.match(cleaned_name):
+                cleaned_name = _DIA_RETIRO_PREFIX_RE.sub("", cleaned_name).strip()
+                cleaned_name = _TRAILING_PICKUP_FLAG_RE.sub("", cleaned_name).strip()
+
+            if cleaned_name and normalize_key(chain_label) in normalize_key(cleaned_name):
+                store_name = cleaned_name
+            elif cleaned_name:
+                store_name = f"{chain_label} {cleaned_name}"
             else:
                 store_name = f"{chain_label} {address}"
 
@@ -138,17 +178,22 @@ def build_default_vtex_seeders() -> list[VtexPickupSeeder]:
             base_url="https://www.carrefour.com.ar",
             external_source="vtex_carrefour",
             store_type="supermercado",
+            display_name="Carrefour",
         ),
         VtexPickupSeeder(
             chain_id="dia",
             base_url="https://diaonline.supermercadosdia.com.ar",
             external_source="vtex_dia",
             store_type="supermercado",
+            display_name="Día",
         ),
         VtexPickupSeeder(
             chain_id="farmacity",
             base_url="https://www.farmacity.com",
             external_source="vtex_farmacity",
             store_type="farmacia",
+            display_name="Farmacity",
+            # Exclude 1_* PICKIT drop-off kiosks and Simplicity sister-brand locations.
+            allowed_id_prefixes=("farmacityarsuc",),
         ),
     ]

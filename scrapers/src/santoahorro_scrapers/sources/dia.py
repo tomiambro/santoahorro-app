@@ -14,6 +14,7 @@ from santoahorro_scrapers.base.models import (
     weekdays_to_mask,
 )
 from santoahorro_scrapers.base.parsing import (
+    clean_text,
     detect_payment_method_and_bank,
     is_non_amba_only_promo,
     normalize_key,
@@ -193,7 +194,7 @@ class DiaPromosScraper(BaseScraper):
                         is_stackable=is_stackable,
                         card_scope=card_scope,
                         eligibility_note=eligibility_note,
-                        conditions=truncate_text(title if not terms else f"{title}. {terms}", 280),
+                        conditions=clean_text(title if not terms else f"{title}. {terms}", 4000),
                     )
                 )
         return deals
