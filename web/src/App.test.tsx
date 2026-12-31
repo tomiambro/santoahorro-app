@@ -121,26 +121,32 @@ describe("PER-165 App shell, Hoy feed, filters & StoreDetailSheet", () => {
     expect(screen.getByTestId("one-stop-card")).toHaveTextContent("Carrefour");
   });
 
-  it("uses banks-first filtering, narrows with 1-tap methods, and persists across remount", async () => {
+  it("uses banks-first and payment-method dialogs, and persists across remount", async () => {
     const fetchSpy = mockBackendApi();
     const { unmount } = render(<App />);
 
     // Choose bank first via the unified Bancos dialog
     const banksBtn = await screen.findByTestId("filter-chip-banks");
     fireEvent.click(banksBtn);
-    const dialog = await screen.findByRole("dialog");
-    fireEvent.click(within(dialog).getByRole("button", { name: "Banco Galicia" }));
-    fireEvent.click(within(dialog).getByRole("button", { name: "Listo" }));
+    const bankDialog = await screen.findByRole("dialog");
+    fireEvent.click(within(bankDialog).getByRole("button", { name: "Banco Galicia" }));
+    fireEvent.click(within(bankDialog).getByRole("button", { name: "Listo" }));
 
     await waitFor(() => {
       expect(screen.getByTestId("filter-chip-banks")).toHaveTextContent("Galicia");
     });
 
-    // Narrow with 1-tap MODO and standalone MP (dinero en cuenta)
-    fireEvent.click(screen.getByTestId("filter-chip-modo"));
-    fireEvent.click(screen.getByTestId("filter-chip-mercado_pago"));
+    // Narrow via the Medios de pago dialog
+    fireEvent.click(screen.getByTestId("filter-chip-methods"));
+    const methodsDialog = await screen.findByRole("dialog");
+    expect(within(methodsDialog).getByRole("heading", { name: "Elegí tus medios de pago" })).toBeInTheDocument();
+    fireEvent.click(within(methodsDialog).getByTestId("method-option-modo"));
+    fireEvent.click(within(methodsDialog).getByTestId("method-option-mercado_pago"));
+    fireEvent.click(within(methodsDialog).getByRole("button", { name: "Listo" }));
 
     await waitFor(() => {
+      expect(screen.getByTestId("filter-chip-methods")).toHaveTextContent("MODO +1");
+      expect(screen.getByTestId("filter-chip-methods")).toHaveAttribute("aria-pressed", "true");
       expect(window.localStorage.getItem(PAYMENT_PREFS_STORAGE_KEY)).toContain("galicia");
     });
 
@@ -150,8 +156,8 @@ describe("PER-165 App shell, Hoy feed, filters & StoreDetailSheet", () => {
     render(<App />);
     await waitFor(() => {
       expect(screen.getByTestId("filter-chip-banks")).toHaveTextContent("Galicia");
-      expect(screen.getByTestId("filter-chip-modo")).toHaveAttribute("aria-pressed", "true");
-      expect(screen.getByTestId("filter-chip-mercado_pago")).toHaveAttribute("aria-pressed", "true");
+      expect(screen.getByTestId("filter-chip-methods")).toHaveTextContent("MODO +1");
+      expect(screen.getByTestId("filter-chip-methods")).toHaveAttribute("aria-pressed", "true");
     });
 
     const todayCalls = fetchSpy.mock.calls.filter(([input]) => {
@@ -162,6 +168,18 @@ describe("PER-165 App shell, Hoy feed, filters & StoreDetailSheet", () => {
     const urlStr =
       typeof lastUrl === "string" ? lastUrl : lastUrl instanceof URL ? lastUrl.href : lastUrl?.url ?? "";
     expect(decodeURIComponent(urlStr)).toContain("pairs=mercado_pago,modo:galicia");
+
+    // Re-open Medios de pago dialog and clear only methods
+    fireEvent.click(screen.getByTestId("filter-chip-methods"));
+    const reopenDialog = await screen.findByRole("dialog");
+    fireEvent.click(within(reopenDialog).getByRole("button", { name: "Limpiar" }));
+    fireEvent.click(within(reopenDialog).getByRole("button", { name: "Listo" }));
+
+    await waitFor(() => {
+      expect(screen.getByTestId("filter-chip-methods")).toHaveTextContent("Medios de pago");
+      expect(screen.getByTestId("filter-chip-methods")).toHaveAttribute("aria-pressed", "false");
+      expect(screen.getByTestId("filter-chip-banks")).toHaveTextContent("Galicia");
+    });
   });
 
   it("updates location via AMBA barrio picker and persists to localStorage", async () => {

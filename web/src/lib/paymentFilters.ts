@@ -115,6 +115,10 @@ export function clearBanks(state: PaymentFilterState): PaymentFilterState {
   return normalizeFilterState({ banks: [], methods: state.methods });
 }
 
+export function clearMethods(state: PaymentFilterState): PaymentFilterState {
+  return normalizeFilterState({ banks: state.banks, methods: [] });
+}
+
 export function toggleMethod(
   state: PaymentFilterState,
   paymentMethodId: string,

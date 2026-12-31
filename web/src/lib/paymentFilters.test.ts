@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 import {
   clearBanks,
+  clearMethods,
   EMPTY_PAYMENT_FILTERS,
   PAYMENT_PREFS_STORAGE_KEY,
   readStoredPaymentFilters,
@@ -52,6 +53,11 @@ describe("paymentFilters (banks-first)", () => {
     next = toggleMethod(next, "modo");
     next = toggleMethod(next, "efectivo");
     expect(serializePaymentPairs(next)).toBe("efectivo,modo:bbva,modo:galicia");
+
+    expect(clearMethods({ banks: ["galicia"], methods: ["efectivo", "modo"] })).toEqual({
+      banks: ["galicia"],
+      methods: [],
+    });
 
     next = clearBanks(next);
     expect(serializePaymentPairs(next)).toBe("efectivo,modo");
