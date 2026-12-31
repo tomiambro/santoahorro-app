@@ -261,7 +261,7 @@ class Discount(TimeStampedModel):
     is_stackable = models.BooleanField(null=True, blank=True)
     card_scope = models.CharField(max_length=120, blank=True, default="")
     eligibility_note = models.CharField(max_length=160, blank=True, default="")
-    conditions = models.CharField(max_length=280, blank=True, default="")
+    conditions = models.TextField(blank=True, default="")
     source = models.CharField(
         max_length=16,
         choices=DiscountSource.choices,

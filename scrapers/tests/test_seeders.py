@@ -69,6 +69,110 @@ def test_vtex_pickup_seeder_parses_and_filters_amba() -> None:
     assert s.address == "Avenida Medrano 686"
 
 
+def test_vtex_pickup_seeder_filters_third_party_and_cleans_dia_names() -> None:
+    farma_seeder = VtexPickupSeeder(
+        chain_id="farmacity",
+        base_url="https://www.farmacity.com",
+        external_source="vtex_farmacity",
+        store_type="farmacia",
+        display_name="Farmacity",
+        allowed_id_prefixes=("farmacityarsuc",),
+    )
+    farma_raw = RawPayload(
+        source_key="vtex_farmacity",
+        fetched_at=datetime(2026, 12, 31, tzinfo=UTC),
+        payload=[
+            {
+                "pickupPoint": {
+                    "id": "farmacityarsuc329_20329",
+                    "friendlyName": "Farmacity Santa Fe y Coronel Diaz",
+                    "address": {
+                        "addressId": "20329",
+                        "street": "Avenida Santa Fe",
+                        "number": "3200",
+                        "neighborhood": "Palermo",
+                        "city": "Ciudad Autónoma de Buenos Aires",
+                        "geoCoordinates": [-58.4106, -34.5889],
+                    },
+                }
+            },
+            {
+                "pickupPoint": {
+                    "id": "1_8418",
+                    "friendlyName": "PICKIT - Agencia de Lotería - La Kabala [Ayacucho 2478]",
+                    "address": {
+                        "addressId": "8418",
+                        "street": "Ayacucho",
+                        "number": "2478",
+                        "city": "General San Martín",
+                        "geoCoordinates": [-58.5382, -34.5754],
+                    },
+                }
+            },
+            {
+                "pickupPoint": {
+                    "id": "1_20294",
+                    "friendlyName": "Simplicity Alvear e Independencia",
+                    "address": {
+                        "addressId": "20294",
+                        "street": "Alvear",
+                        "number": "100",
+                        "city": "Martínez",
+                        "geoCoordinates": [-58.4981, -34.4890],
+                    },
+                }
+            },
+        ],
+    )
+    farma_stores = farma_seeder.parse(farma_raw)
+    assert [s.external_id for s in farma_stores] == ["20329"]
+    assert farma_stores[0].name == "Farmacity Santa Fe y Coronel Diaz"
+
+    dia_seeder = VtexPickupSeeder(
+        chain_id="dia",
+        base_url="https://diaonline.supermercadosdia.com.ar",
+        external_source="vtex_dia",
+        store_type="supermercado",
+        display_name="Día",
+    )
+    dia_raw = RawPayload(
+        source_key="vtex_dia",
+        fetched_at=datetime(2026, 12, 31, tzinfo=UTC),
+        payload=[
+            {
+                "pickupPoint": {
+                    "id": "ardiaprod523_pup523P",
+                    "friendlyName": "Retiro en Tienda Palermo P",
+                    "address": {
+                        "addressId": "pup523P",
+                        "street": "Raúl Scalabrini Ortiz",
+                        "number": "2100",
+                        "neighborhood": "Palermo",
+                        "city": "Ciudad Autónoma de Buenos Aires",
+                        "geoCoordinates": [-58.4150, -34.5880],
+                    },
+                }
+            },
+            {
+                "pickupPoint": {
+                    "id": "ardiaprod999_andreani",
+                    "friendlyName": "Andreani Punto de Retiro",
+                    "address": {
+                        "addressId": "andreani99",
+                        "street": "Córdoba",
+                        "number": "5000",
+                        "city": "Ciudad Autónoma de Buenos Aires",
+                        "geoCoordinates": [-58.4300, -34.5890],
+                    },
+                }
+            },
+        ],
+    )
+    dia_stores = dia_seeder.parse(dia_raw)
+    assert len(dia_stores) == 1
+    assert dia_stores[0].name == "Día Palermo"
+
+
 def test_osm_overpass_seeder_parses_nodes_and_ways() -> None:
     seeder = OsmOverpassSeeder()
     raw = RawPayload(

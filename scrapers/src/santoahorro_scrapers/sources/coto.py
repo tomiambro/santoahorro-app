@@ -13,6 +13,7 @@ from santoahorro_scrapers.base.models import (
     ScrapedDiscount,
 )
 from santoahorro_scrapers.base.parsing import (
+    clean_text,
     detect_payment_method_and_bank,
     is_non_amba_only_promo,
     normalize_key,
@@ -132,7 +133,7 @@ class CotoPromosScraper(BaseScraper):
                     is_stackable=parse_is_stackable(text),
                     card_scope=parse_card_scope(text),
                     eligibility_note=parse_eligibility_note(text),
-                    conditions=truncate_text(text, 280),
+                    conditions=clean_text(text, 4000),
                 )
             )
         return deals

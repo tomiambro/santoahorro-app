@@ -119,7 +119,7 @@ class ScrapedDiscount(BaseModel):
     is_stackable: bool | None = None
     card_scope: str = Field(default="", max_length=120)
     eligibility_note: str = Field(default="", max_length=160)
-    conditions: str = Field(default="", max_length=280)
+    conditions: str = Field(default="", max_length=4000)
 
     @model_validator(mode="after")
     def validate_benefit_and_target(self) -> "ScrapedDiscount":

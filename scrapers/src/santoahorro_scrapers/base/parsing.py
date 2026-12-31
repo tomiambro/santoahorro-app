@@ -373,6 +373,14 @@ def truncate_text(text: str, max_len: int) -> str:
     return collapsed[: max_len - 1].rstrip() + "…"
 
 
+def clean_text(text: str, max_len: int = 4000) -> str:
+    """Normalize whitespace while preserving full legal/terms text up to max_len."""
+    collapsed = re.sub(r"\s+", " ", text or "").strip()
+    if len(collapsed) <= max_len:
+        return collapsed
+    return collapsed[: max_len - 1].rstrip() + "…"
+
+
 def parse_spanish_weekdays(text: str) -> int | None:
     """Parse Spanish weekday expressions into the 7-bit mask (Mon=1 .. Sun=64)."""
     norm = normalize_key(text)
@@ -623,7 +631,11 @@ def parse_min_purchase_ars(text: str) -> int | None:
         r"a partir de\s*\$\s*([\d.,]+)",
         r"compra minima(?:\s+de)?\s*:?\s*\$\s*([\d.,]+)",
         r"minimo de compra(?:\s+de)?\s*:?\s*\$\s*([\d.,]+)",
-        r"compras?\s+(?:superiores|mayores|iguales o superiores)\s+a\s*\$\s*([\d.,]+)",
+        (
+            r"compras?\s+(?:mensuales?\s+)?(?:superiores|mayores|iguales o superiores)"
+            r"\s+a\s*\$\s*([\d.,]+)"
+        ),
+        r"suma\s+igual\s+o\s+superior\s+a\s+(?:total\s+de\s+)?\$\s*([\d.,]+)",
         r"acumulando\s*\$\s*([\d.,]+)",
         r"\bdesde\s*\$\s*([\d.,]+)",
     )

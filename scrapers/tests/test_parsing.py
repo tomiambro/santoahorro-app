@@ -134,3 +134,16 @@ def test_classify_amba_location() -> None:
     )
     # Outside AMBA (Córdoba)
     assert classify_amba_location(-31.4201, -64.1888, city="Córdoba") is None
+
+
+def test_parse_min_purchase_ars_monthly_and_suma_phrases() -> None:
+    from santoahorro_scrapers.base.parsing import parse_min_purchase_ars
+
+    assert (
+        parse_min_purchase_ars("de reintegro en compras mensuales mayores a $400.000 en el mes")
+        == 400000
+    )
+    assert (
+        parse_min_purchase_ars("compras por una suma igual o superior a total de $400.000")
+        == 400000
+    )

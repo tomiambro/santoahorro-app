@@ -14,6 +14,7 @@ from santoahorro_scrapers.base.models import (
     ScrapedDiscount,
 )
 from santoahorro_scrapers.base.parsing import (
+    clean_text,
     detect_payment_method_and_bank,
     is_non_amba_only_promo,
     normalize_key,
@@ -158,7 +159,12 @@ def _build_deal(
         is_stackable=is_stackable,
         card_scope=card_scope,
         eligibility_note=eligibility_note,
-        conditions=truncate_text(promo_text, 280),
+        conditions=clean_text(
+            promo_text
+            if not legal_text or normalize_key(legal_text) in normalize_key(promo_text)
+            else f"{promo_text} {legal_text}",
+            4000,
+        ),
     )
 
 
